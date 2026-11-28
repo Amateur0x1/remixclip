@@ -563,6 +563,12 @@ export interface Dict {
   'settings.description': string;
   'settings.extensionName': string;
   'settings.extensionSection': string;
+  'settings.appearanceSection': string;
+  'settings.themeLabel': string;
+  'settings.themeHint': string;
+  'settings.themeDark': string;
+  'settings.themeLight': string;
+  'settings.themeSystem': string;
   'settings.languageHint': string;
   'settings.languageSection': string;
   'settings.needsLogin': string;

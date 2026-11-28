@@ -16,18 +16,18 @@ import { formatSeconds } from './LibraryItemCard';
 type ShotStatus = ComparisonShot['status'];
 
 const SHOT_STATUS_META: Record<ShotStatus, { labelKey: DictKey; bg: string; dot: string }> = {
-  match: { labelKey: 'library.shotMatch', bg: 'bg-emerald-500', dot: 'bg-emerald-400' },
-  minor: { labelKey: 'library.shotMinor', bg: 'bg-amber-500', dot: 'bg-amber-400' },
-  mismatch: { labelKey: 'library.shotMismatch', bg: 'bg-rose-500', dot: 'bg-rose-400' },
+  match: { labelKey: 'library.shotMatch', bg: 'bg-success', dot: 'bg-success' },
+  minor: { labelKey: 'library.shotMinor', bg: 'bg-warning', dot: 'bg-warning' },
+  mismatch: { labelKey: 'library.shotMismatch', bg: 'bg-danger', dot: 'bg-danger' },
 };
 
 export const COMPARISON_STATUS_META: Record<ComparisonStatus, { labelKey: DictKey; text: string; dot: string }> = {
-  running: { labelKey: 'library.compareRunning', text: 'text-sky-400', dot: 'bg-sky-400' },
-  match: { labelKey: 'library.compareMatch', text: 'text-emerald-400', dot: 'bg-emerald-400' },
-  minor: { labelKey: 'library.compareMinor', text: 'text-amber-400', dot: 'bg-amber-400' },
-  mismatch: { labelKey: 'library.compareMismatch', text: 'text-rose-400', dot: 'bg-rose-400' },
-  'structure-mismatch': { labelKey: 'library.compareStructure', text: 'text-orange-400', dot: 'bg-orange-400' },
-  failed: { labelKey: 'library.compareFailed', text: 'text-rose-400', dot: 'bg-rose-400' },
+  running: { labelKey: 'library.compareRunning', text: 'text-info', dot: 'bg-info' },
+  match: { labelKey: 'library.compareMatch', text: 'text-success', dot: 'bg-success' },
+  minor: { labelKey: 'library.compareMinor', text: 'text-warning', dot: 'bg-warning' },
+  mismatch: { labelKey: 'library.compareMismatch', text: 'text-danger', dot: 'bg-danger' },
+  'structure-mismatch': { labelKey: 'library.compareStructure', text: 'text-warning', dot: 'bg-warning' },
+  failed: { labelKey: 'library.compareFailed', text: 'text-danger', dot: 'bg-danger' },
 };
 
 export function shotStatusMeta(status: ShotStatus) {
@@ -36,9 +36,9 @@ export function shotStatusMeta(status: ShotStatus) {
 
 /** Score color: green at 0.98+, amber at 0.9+, red otherwise, matching the daemon thresholds. */
 export function scoreTone(score: number): string {
-  if (score >= 0.98) return 'text-emerald-400';
-  if (score >= 0.9) return 'text-amber-400';
-  return 'text-rose-400';
+  if (score >= 0.98) return 'text-success';
+  if (score >= 0.9) return 'text-warning';
+  return 'text-danger';
 }
 
 function FramePane({ src, label, caption }: { src?: string; label: string; caption?: string }) {
@@ -182,7 +182,7 @@ export function ComparisonBoard({
         <span>{t('library.shotCountSummary', { sourceCount: comparison.report.sourceShotCount, renderCount: comparison.report.renderShotCount })}</span>
       </div>
       {comparison.report.error && (
-        <p className="shrink-0 text-[11px] text-rose-300/90">{comparison.report.error}</p>
+        <p className="shrink-0 text-[11px] text-danger">{comparison.report.error}</p>
       )}
     </div>
   );

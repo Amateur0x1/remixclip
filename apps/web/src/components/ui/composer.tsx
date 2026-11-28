@@ -143,8 +143,8 @@ function Composer({
         }
       }}
       className={cn(
-        'group/composer relative rounded-xl bg-card py-2 pr-1 pl-2 transition-colors focus-within:border-ring/60',
-        dragOver && 'border-ring ring-2 ring-ring/30',
+        'group/composer relative rounded-2xl bg-card px-2.5 py-2 transition-[border-color,box-shadow,background-color] duration-150 focus-within:border-ring/70 focus-within:ring-1 focus-within:ring-ring/30',
+        dragOver && 'border-brand ring-2 ring-brand/30',
         className,
       )}
       {...props}
@@ -217,18 +217,18 @@ function Composer({
           {trailing}
           <Button
             type="button"
-            variant="ghost"
+            variant={ready && !disabled && !stops ? 'default' : 'ghost'}
             size="icon-sm"
             aria-label={stops ? stopLabel ?? t('composer.stop') : sendLabel ?? t('composer.send')}
             disabled={!stops && (!ready || disabled)}
             onClick={stops ? onStop : submit}
             className={cn(
-              'shrink-0 rounded-md bg-transparent transition-colors hover:bg-accent',
+              'size-8 shrink-0 rounded-full transition-all duration-150',
               stops
-                ? 'text-muted-foreground hover:text-foreground'
+                ? 'bg-danger/15 text-danger hover:bg-danger/25'
                 : ready && !disabled
-                  ? 'text-foreground'
-                  : 'text-muted-foreground/50 hover:bg-transparent disabled:opacity-100',
+                  ? 'bg-primary text-primary-foreground shadow-sm hover:opacity-90'
+                  : 'bg-secondary/60 text-muted-foreground/50 hover:bg-secondary/60 disabled:opacity-100',
             )}
           >
             <Icon className={cn('size-4', stops && 'size-2.5 fill-current')} />

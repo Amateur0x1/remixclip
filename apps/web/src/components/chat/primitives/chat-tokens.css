@@ -30,19 +30,19 @@
   --chat-border-soft: var(--color-line);
   --chat-stroke: 1px;
 
-  /* ── Semantic states: keep compat names, text, icons and fills all neutral grey ── */
-  --chat-red: var(--color-foreground);
-  --chat-red-bg: var(--color-secondary);
-  --chat-red-border: var(--color-border);
-  --chat-blue: var(--color-foreground);
-  --chat-green: var(--color-foreground);
+  /* ── Semantic states: crisp studio accents that adapt to light & dark ── */
+  --chat-red: var(--danger);
+  --chat-red-bg: color-mix(in oklch, var(--danger) 12%, transparent);
+  --chat-red-border: color-mix(in oklch, var(--danger) 28%, transparent);
+  --chat-blue: var(--info);
+  --chat-green: var(--success);
   --chat-brand-text: var(--color-foreground);
   --chat-brand-weak: var(--color-secondary);
 
-  /* ── Standalone-row ink (design spec literal #A3A3A3, doesn't flip with theme) ── */
-  --chat-tool-ink: #a3a3a3;
+  /* ── Standalone-row ink ── */
+  --chat-tool-ink: var(--muted-foreground);
   --chat-progress-detail-ink: var(--color-ink);
-  --chat-stream-ink: #a3a3a3;
+  --chat-stream-ink: var(--muted-foreground);
   --chat-terminal-ink: var(--color-ink);
 
   /* ── Fonts and type scale ── */

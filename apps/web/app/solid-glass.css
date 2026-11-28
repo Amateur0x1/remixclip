@@ -69,6 +69,9 @@
   --color-status-done: var(--status-done);
   --color-status-interrupted: var(--status-interrupted);
   --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -101,129 +104,119 @@
   /* What a control is rounded by: a step down from a pane. */
   --radius-control: 0.7rem;
 
-  /* The page is opaque, a cool grey deep enough for a pane to stand out on;
-     the panes on it are smoked white glass, not paper. */
-  --background: oklch(0.925 0.007 265);
-  --foreground: oklch(0.16 0 0);
+  /* Crisp studio daylight base: clean off-white canvas with distinct pure-white cards
+     and a gently tinted sidebar (Linear / Geist Light clarity, no muddy grey fog). */
+  --background: oklch(0.972 0.003 260);
+  --foreground: oklch(0.145 0.006 260);
 
   /* Thickness: panel < card < popover. */
-  --panel: oklch(0.975 0.004 265 / 44%);
-  --card: oklch(0.98 0.004 265 / 60%);
-  --card-foreground: oklch(0.16 0 0);
-  --popover: oklch(0.985 0.003 265 / 96%);
-  --popover-foreground: oklch(0.16 0 0);
+  --panel: oklch(0.992 0.002 260 / 82%);
+  --card: oklch(1 0 0 / 94%);
+  --card-foreground: oklch(0.145 0.006 260);
+  --popover: oklch(1 0 0 / 98%);
+  --popover-foreground: oklch(0.145 0.006 260);
 
-  --primary: oklch(0.2 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.3 0.02 265 / 9%);
-  --secondary-foreground: oklch(0.2 0 0);
-  --muted: oklch(0.3 0.02 265 / 7%);
-  --muted-foreground: oklch(0.47 0 0);
-  --accent: oklch(0.3 0.02 265 / 9%);
-  --accent-foreground: oklch(0.2 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.3 0.02 265 / 13%);
-  --input: oklch(0.3 0.02 265 / 15%);
-  --ring: oklch(0.7 0 0);
+  --primary: oklch(0.16 0.006 260);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.2 0.012 260 / 5.5%);
+  --secondary-foreground: oklch(0.18 0.006 260);
+  --muted: oklch(0.2 0.012 260 / 4.5%);
+  --muted-foreground: oklch(0.46 0.008 260);
+  --accent: oklch(0.2 0.012 260 / 7.5%);
+  --accent-foreground: oklch(0.15 0.006 260);
+  --destructive: oklch(0.56 0.22 24);
+  --border: oklch(0.2 0.012 260 / 10%);
+  --input: oklch(0.2 0.012 260 / 13%);
+  --ring: oklch(0.55 0.01 260);
 
   /* The finish. Rim: the line of light on a pane's top edge. Inner: a faint
      second line inside it. Edge: the hairline round the outside. Shade: the
      shadow underneath. */
-  --glass-rim: oklch(1 0 0 / 90%);
-  --glass-inner: oklch(1 0 0 / 35%);
-  --glass-edge: oklch(0.38 0.03 265 / 10%);
-  /* The thickest pane, nearly white on a pale page, would lose its edge in
-     the light: it keeps it by a firmer hairline and a shade along its foot. */
-  --popover-edge: oklch(0.38 0.03 265 / 22%);
-  --popover-under: oklch(0.38 0.03 265 / 16%);
-  --glass-shade: oklch(0.3 0.06 265 / 28%);
-  --glass-contact: oklch(0.25 0.03 265 / 6%);
-  --glass-lift: oklch(0.25 0.03 265 / 14%);
+  --glass-rim: oklch(1 0 0 / 95%);
+  --glass-inner: oklch(1 0 0 / 55%);
+  --glass-edge: oklch(0.2 0.015 260 / 9%);
+  --popover-edge: oklch(0.2 0.015 260 / 14%);
+  --popover-under: oklch(0.2 0.015 260 / 8%);
+  --glass-shade: oklch(0.22 0.025 260 / 14%);
+  --glass-contact: oklch(0.2 0.015 260 / 5%);
+  --glass-lift: oklch(0.2 0.02 260 / 10%);
   /* Clear glass, for small things and for the one state. */
-  --glass-control: oklch(1 0 0 / 55%);
-  --glass-control-rim: oklch(1 0 0 / 80%);
-  /* The one state. On white panes a pane of clear glass would be white on
-     white, so here it is the smoked kind: a grey tint, still lit along its
-     top edge, with a hairline dark enough to find. */
-  --glass-state: oklch(0.3 0.02 265 / 9%);
-  --glass-state-rim: oklch(1 0 0 / 85%);
-  --glass-state-edge: oklch(0.3 0.02 265 / 13%);
-  --glass-state-armed: oklch(0.3 0.02 265 / 26%);
-  /* Under the pointer. The greys shadcn/ui hovers with are tuned for a dark
-     page, where 7% of white shows; on white panes the same step vanishes. */
-  --hover: oklch(0.3 0.02 265 / 10%);
-  --hover-faint: oklch(0.3 0.02 265 / 5.5%);
-  /* The primary button is a solid pane the colour of the ink: lit along its
-     top edge, shaded along its bottom one, a hairline round it. */
-  --primary-solid: 88%;
-  --primary-rim: oklch(1 0 0 / 30%);
-  --primary-under: oklch(0 0 0 / 45%);
-  --primary-inner: oklch(1 0 0 / 7%);
-  --primary-edge: oklch(0.2 0 0 / 30%);
-  /* A field is a pane of clear glass to type on: its fill, and the line of
-     light along its top edge. */
-  --field: oklch(1 0 0 / 60%);
+  --glass-control: oklch(1 0 0 / 82%);
+  --glass-control-rim: oklch(1 0 0 / 95%);
+  --glass-state: oklch(1 0 0 / 92%);
+  --glass-state-rim: oklch(1 0 0);
+  --glass-state-edge: oklch(0.2 0.015 260 / 12%);
+  --glass-state-armed: oklch(0.2 0.015 260 / 24%);
+  /* Under the pointer. */
+  --hover: oklch(0.2 0.012 260 / 6.5%);
+  --hover-faint: oklch(0.2 0.012 260 / 4%);
+  /* The primary button is a crisp solid obsidian pane in daylight. */
+  --primary-solid: 96%;
+  --primary-rim: oklch(1 0 0 / 22%);
+  --primary-under: oklch(0 0 0 / 40%);
+  --primary-inner: oklch(1 0 0 / 6%);
+  --primary-edge: oklch(0.16 0.006 260 / 30%);
+  /* A field is a clean white surface with crisp edge. */
+  --field: oklch(1 0 0 / 88%);
   --field-rim: oklch(1 0 0);
-  --field-edge: oklch(0.3 0.02 265 / 14%);
+  --field-edge: oklch(0.2 0.015 260 / 13%);
   /* A track a knob runs in is a groove: shaded under its upper lip, lit along
      its lower one. */
-  --well-shade: oklch(0.3 0.06 265 / 14%);
-  --well-rim: oklch(1 0 0 / 85%);
+  --well-shade: oklch(0.2 0.02 260 / 12%);
+  --well-rim: oklch(1 0 0 / 90%);
   /* The line a field is drawn in while it is being typed into. */
-  --focus-line: oklch(0.2 0 0 / 50%);
+  --focus-line: oklch(0.18 0.008 260 / 48%);
   /* A knob — a switch's thumb, a slider's — is the brightest pane there is. */
   --knob: oklch(1 0 0);
-  --knob-shade: oklch(0.3 0.06 265 / 30%);
+  --knob-shade: oklch(0.2 0.02 260 / 22%);
   /* A mark in a chart is a pane standing on its edge. */
-  --mark-solid: 84%;
+  --mark-solid: 88%;
   --mark-rim: oklch(1 0 0);
-  --mark-edge: oklch(0.3 0.02 265 / 22%);
-  /* The same hairline where it is a stroke in a chart: half of a stroke falls outside the shape. */
-  --mark-line: oklch(0.3 0.02 265 / 30%);
-  --glass-blur: blur(26px) saturate(180%);
-  --glass-blur-control: blur(14px);
+  --mark-edge: oklch(0.2 0.015 260 / 18%);
+  --mark-line: oklch(0.2 0.015 260 / 26%);
+  --glass-blur: blur(22px) saturate(160%);
+  --glass-blur-control: blur(12px);
 
-  /* Three sources of light under the glass, kept faint enough that the page
-     still reads as one even surface. Dark has none. */
-  --light-1: oklch(0.68 0.13 165 / 7%);
-  --light-2: oklch(0.75 0.08 240 / 11%);
-  --light-3: oklch(0.68 0.13 165 / 4%);
+  /* Ultra-subtle studio ambient tint so the daylight canvas feels airy and clean. */
+  --light-1: oklch(0.76 0.06 250 / 7%);
+  --light-2: oklch(0.78 0.09 34 / 6%);
+  --light-3: transparent;
 
-  --brand: oklch(0.68 0.13 165);
+  --brand: oklch(0.62 0.2 32);
   --brand-foreground: oklch(0.99 0 0);
-  --brand-muted: oklch(0.68 0.13 165 / 12%);
+  --brand-muted: oklch(0.62 0.2 32 / 11%);
 
   /* Motion means running; hue means finished or stopped. */
-  --status-running: oklch(0.52 0 0);
-  --status-done: oklch(0.56 0.16 248);
-  --success: oklch(0.58 0.15 152);
-  --status-interrupted: oklch(0.66 0.16 58);
+  --status-running: oklch(0.5 0 0);
+  --status-done: oklch(0.54 0.16 248);
+  --success: oklch(0.52 0.16 155);
+  --warning: oklch(0.62 0.17 65);
+  --danger: oklch(0.56 0.22 24);
+  --info: oklch(0.54 0.16 242);
+  --status-interrupted: oklch(0.64 0.16 58);
 
   /* Links, a name in running text, and the few colours code is set in. */
-  --link: oklch(0.5 0.17 255);
-  --code-inline: oklch(0.53 0.17 22);
+  --link: oklch(0.48 0.17 255);
+  --code-inline: oklch(0.52 0.17 22);
   --syn-keyword: oklch(0.45 0.13 255);
-  --syn-string: oklch(0.5 0.12 160);
-  --syn-number: oklch(0.55 0.14 60);
-  --syn-name: oklch(0.47 0.15 310);
+  --syn-string: oklch(0.48 0.13 160);
+  --syn-number: oklch(0.54 0.14 60);
+  --syn-name: oklch(0.46 0.15 310);
 
-  /* Charts are drawn in greys, like the rest: no hue of their own. The first is the one most
-     charts lead with and the second is what it is set against, so the first is a mid-tone that
-     still reads on a card and the widest step is between those two; the rest close up from there. */
   --chart-1: oklch(0.7 0 0);
   --chart-2: oklch(0.54 0 0);
   --chart-3: oklch(0.44 0 0);
   --chart-4: oklch(0.35 0 0);
   --chart-5: oklch(0.27 0 0);
 
-  --sidebar: oklch(0.975 0.004 265 / 44%);
-  --sidebar-foreground: oklch(0.25 0 0);
-  --sidebar-primary: oklch(0.2 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.3 0.02 265 / 9%);
-  --sidebar-accent-foreground: oklch(0.16 0 0);
-  --sidebar-border: oklch(0.3 0.02 265 / 12%);
-  --sidebar-ring: oklch(0.7 0 0);
+  --sidebar: oklch(0.952 0.004 260 / 92%);
+  --sidebar-foreground: oklch(0.22 0.006 260);
+  --sidebar-primary: oklch(0.16 0.006 260);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.2 0.012 260 / 6.5%);
+  --sidebar-accent-foreground: oklch(0.145 0.006 260);
+  --sidebar-border: oklch(0.2 0.012 260 / 10%);
+  --sidebar-ring: oklch(0.55 0.01 260);
 }
 
 /* ---- Solid Glass ----------------------------------------------------------
@@ -235,83 +228,85 @@
 .dark {
   color-scheme: dark;
 
-  --background: oklch(0.16 0 0);
-  --foreground: oklch(0.985 0 0);
+  /* Pro studio obsidian base: deeper, crisper contrast inspired by Linear & pro NLEs. */
+  --background: oklch(0.12 0.006 260);
+  --foreground: oklch(0.96 0.004 260);
 
-  --panel: oklch(1 0 0 / 4.5%);
-  --card: oklch(0.31 0 0 / 46%);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.22 0 0 / 96%);
-  --popover-foreground: oklch(0.985 0 0);
+  --panel: oklch(0.155 0.007 260 / 76%);
+  --card: oklch(0.18 0.008 260 / 88%);
+  --card-foreground: oklch(0.96 0.004 260);
+  --popover: oklch(0.165 0.008 260 / 97%);
+  --popover-foreground: oklch(0.96 0.004 260);
 
-  --primary: oklch(0.94 0 0);
-  --primary-foreground: oklch(0.18 0 0);
-  --secondary: oklch(1 0 0 / 10%);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(1 0 0 / 7%);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(1 0 0 / 8%);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 11%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.52 0 0);
+  --primary: oklch(0.96 0 0);
+  --primary-foreground: oklch(0.13 0.005 260);
+  --secondary: oklch(1 0 0 / 7.5%);
+  --secondary-foreground: oklch(0.94 0.004 260);
+  --muted: oklch(1 0 0 / 5.5%);
+  --muted-foreground: oklch(0.65 0.008 260);
+  --accent: oklch(1 0 0 / 9.5%);
+  --accent-foreground: oklch(0.97 0 0);
+  --destructive: oklch(0.64 0.21 22);
+  --border: oklch(1 0 0 / 9.5%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.68 0.01 260);
 
-  --glass-rim: oklch(1 0 0 / 16%);
-  --glass-inner: oklch(1 0 0 / 4%);
-  --glass-edge: oklch(1 0 0 / 6%);
-  --popover-edge: var(--glass-edge);
-  --popover-under: oklch(0 0 0 / 0%);
-  --glass-shade: oklch(0 0 0 / 60%);
-  --glass-contact: oklch(0 0 0 / 10%);
-  --glass-lift: oklch(0 0 0 / 22%);
-  --glass-control: oklch(1 0 0 / 7%);
-  --glass-control-rim: oklch(1 0 0 / 11%);
-  --glass-state: var(--glass-control);
-  --glass-state-rim: var(--glass-control-rim);
-  --glass-state-edge: var(--glass-edge);
-  --glass-state-armed: var(--glass-control-rim);
-  --hover: oklch(1 0 0 / 8%);
-  --hover-faint: oklch(1 0 0 / 4%);
-  --primary-solid: 86%;
+  --glass-rim: oklch(1 0 0 / 14%);
+  --glass-inner: oklch(1 0 0 / 4.5%);
+  --glass-edge: oklch(1 0 0 / 8.5%);
+  --popover-edge: oklch(1 0 0 / 13%);
+  --popover-under: oklch(0 0 0 / 35%);
+  --glass-shade: oklch(0 0 0 / 68%);
+  --glass-contact: oklch(0 0 0 / 24%);
+  --glass-lift: oklch(0 0 0 / 36%);
+  --glass-control: oklch(1 0 0 / 6.5%);
+  --glass-control-rim: oklch(1 0 0 / 12%);
+  --glass-state: oklch(1 0 0 / 9.5%);
+  --glass-state-rim: oklch(1 0 0 / 16%);
+  --glass-state-edge: oklch(1 0 0 / 12%);
+  --glass-state-armed: oklch(1 0 0 / 22%);
+  --hover: oklch(1 0 0 / 8.5%);
+  --hover-faint: oklch(1 0 0 / 4.5%);
+  --primary-solid: 94%;
   --primary-rim: oklch(1 0 0);
   --primary-under: oklch(0 0 0 / 22%);
   --primary-inner: oklch(0 0 0 / 7%);
-  --primary-edge: oklch(1 0 0 / 26%);
-  --field: oklch(1 0 0 / 6%);
-  --field-rim: oklch(1 0 0 / 15%);
-  --field-edge: oklch(1 0 0 / 8%);
-  --well-shade: oklch(0 0 0 / 38%);
+  --primary-edge: oklch(1 0 0 / 30%);
+  --field: oklch(1 0 0 / 5%);
+  --field-rim: oklch(1 0 0 / 13%);
+  --field-edge: oklch(1 0 0 / 11%);
+  --well-shade: oklch(0 0 0 / 46%);
   --well-rim: oklch(1 0 0 / 9%);
-  --focus-line: oklch(1 0 0 / 40%);
+  --focus-line: oklch(1 0 0 / 42%);
   --knob: oklch(0.97 0 0);
   --knob-shade: oklch(0 0 0 / 55%);
-  --mark-solid: 68%;
+  --mark-solid: 72%;
   --mark-rim: oklch(1 0 0);
   --mark-edge: oklch(1 0 0 / 22%);
   --mark-line: oklch(1 0 0 / 46%);
-  /* Neutral grey, like the page: no tint of its own, and it blurs what is
-     behind it without boosting its colour. A pane that leans blue beside a
-     grey one reads as a second palette. */
-  --glass-blur: blur(26px);
+  --glass-blur: blur(22px);
 
-  --light-1: transparent;
-  --light-2: transparent;
+  /* Very subtle studio top-edge ambient glow so obsidian surfaces feel dimensional, not flat. */
+  --light-1: oklch(0.62 0.12 260 / 6%);
+  --light-2: oklch(0.66 0.14 28 / 5%);
   --light-3: transparent;
 
-  --brand: oklch(0.78 0.13 166);
-  --brand-foreground: oklch(0.2 0.03 166);
-  --brand-muted: oklch(0.78 0.13 166 / 15%);
+  --brand: oklch(0.7 0.18 32);
+  --brand-foreground: oklch(0.98 0 0);
+  --brand-muted: oklch(0.7 0.18 32 / 14%);
 
   --status-running: oklch(0.72 0 0);
-  --status-done: oklch(0.68 0.15 250);
-  --success: oklch(0.74 0.16 152);
-  --status-interrupted: oklch(0.77 0.15 62);
+  --status-done: oklch(0.72 0.15 248);
+  --success: oklch(0.74 0.16 155);
+  --warning: oklch(0.78 0.15 72);
+  --danger: oklch(0.68 0.2 20);
+  --info: oklch(0.74 0.14 235);
+  --status-interrupted: oklch(0.78 0.15 65);
 
   --link: oklch(0.76 0.12 250);
-  --code-inline: oklch(0.73 0.13 20);
-  --syn-keyword: oklch(0.78 0.1 250);
-  --syn-string: oklch(0.8 0.11 160);
+  --code-inline: oklch(0.76 0.14 24);
+  --syn-keyword: oklch(0.78 0.11 250);
+  --syn-string: oklch(0.8 0.12 160);
   --syn-number: oklch(0.8 0.12 80);
   --syn-name: oklch(0.78 0.11 305);
 
@@ -321,14 +316,14 @@
   --chart-4: oklch(0.56 0 0);
   --chart-5: oklch(0.44 0 0);
 
-  --sidebar: oklch(0.11 0 0 / 50%);
-  --sidebar-foreground: oklch(0.9 0 0);
-  --sidebar-primary: oklch(0.95 0 0);
-  --sidebar-primary-foreground: oklch(0.18 0 0);
+  --sidebar: oklch(0.138 0.006 260 / 92%);
+  --sidebar-foreground: oklch(0.88 0.004 260);
+  --sidebar-primary: oklch(0.96 0 0);
+  --sidebar-primary-foreground: oklch(0.14 0.005 260);
   --sidebar-accent: oklch(1 0 0 / 8%);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.48 0 0);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.55 0 0);
 }
 
 @layer base {

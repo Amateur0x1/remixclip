@@ -22,12 +22,16 @@ import {
   ExternalLink,
   FlaskConical,
   LoaderCircle,
+  Monitor,
+  Moon,
   PanelLeftOpen,
   RefreshCw,
+  Sun,
   TriangleAlert,
   X,
 } from 'lucide-react';
 import { AgentIcon } from '@/components/agents/AgentIcon';
+import { useTheme, type ThemePreference } from '@/components/ThemeProvider';
 import { formatSize } from '@/components/chat/chat-types';
 import { useExtensionPackage } from '@/components/library/useExtensionPackage';
 import { Button } from '@/components/ui/button';
@@ -73,16 +77,10 @@ function SettingsSection({
   return (
     <section aria-label={label} className="flex flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-2 px-1">
-        <h2 className="text-[11.5px] font-medium tracking-wide text-muted-foreground">{label}</h2>
+        <h2 className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{label}</h2>
         {action}
       </div>
-      {/*
-        Flat outline only. `bg-card` is the thick glass pane; a bare bordered box
-        with no fill is promoted to the thin panel pane (solid-glass.css). Either
-        way the group sits on a glass layer, so name the fill explicitly:
-        `bg-transparent` is not a pane, leaving just the hairline outline.
-      */}
-      <div className="divide-y divide-border/60 overflow-hidden rounded-md border border-border bg-transparent">
+      <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/80 bg-panel/70">
         {children}
       </div>
     </section>
@@ -121,6 +119,7 @@ export function SettingsPane({
   onConnectAgent: (agentId: string) => Promise<void>;
 }) {
   const { t, locale, setLocale } = useI18n();
+  const { theme, setTheme } = useTheme();
   // The pane mounts when it becomes the main view, so mounting is the "open": metadata is read
   // once per visit, right before the user can click download.
   const ext = useExtensionPackage(true);
@@ -219,7 +218,7 @@ export function SettingsPane({
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <header data-remixclip-titlebar className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 px-3">
+      <header data-remixclip-titlebar className="flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-border/60 px-3">
         {(sidebarCollapsed || sidebarCompact) && (
           <Button
             ref={sidebarToggleRef}
@@ -309,7 +308,7 @@ export function SettingsPane({
                             </span>
                           )}
                           {agent.quota?.status === 'exhausted' && (
-                            <span className="shrink-0 rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] text-amber-600 dark:text-amber-400">
+                            <span className="shrink-0 rounded-full bg-warning/15 px-1.5 py-px text-[10px] font-medium text-warning">
                               {t('settings.quotaExhausted')}
                             </span>
                           )}
@@ -363,7 +362,7 @@ export function SettingsPane({
                   <span
                     className={cn(
                       'text-[11.5px] leading-4',
-                      quota?.status === 'exhausted' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
+                      quota?.status === 'exhausted' ? 'text-warning' : 'text-muted-foreground',
                     )}
                   >
                     {[quotaStatusText, quota?.detail?.trim(), quotaUsageText].filter(Boolean).join(' · ')}
@@ -544,6 +543,50 @@ export function SettingsPane({
             {daemonError && (
               <p role="alert" className="px-4 py-2.5 text-[11.5px] leading-5 text-destructive">{daemonError}</p>
             )}
+          </SettingsSection>
+
+          {/* ── Appearance ────────────────────────────────────────────── */}
+          <SettingsSection label={t('settings.appearanceSection')}>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="text-[13px] font-medium text-foreground">{t('settings.themeLabel')}</span>
+                <span className="text-[11.5px] leading-4 text-muted-foreground">{t('settings.themeHint')}</span>
+              </span>
+              <div
+                role="radiogroup"
+                aria-label={t('settings.themeLabel')}
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/70 bg-secondary/50 p-0.5"
+              >
+                {(
+                  [
+                    { value: 'dark', label: t('settings.themeDark'), icon: Moon },
+                    { value: 'light', label: t('settings.themeLight'), icon: Sun },
+                    { value: 'system', label: t('settings.themeSystem'), icon: Monitor },
+                  ] as { value: ThemePreference; label: string; icon: typeof Moon }[]
+                ).map((option) => {
+                  const active = theme === option.value;
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setTheme(option.value)}
+                      className={cn(
+                        'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-none transition-colors',
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </SettingsSection>
 
           {/* ── Language ──────────────────────────────────────────────── */}
