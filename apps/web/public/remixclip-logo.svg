@@ -1,25 +1,70 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title description">
   <title id="title">RemixClip</title>
-  <desc id="description">一帧被重新拼接的影片片段：白色与珊瑚色的两个半帧错位咬合，白色半帧中嵌着一枚播放三角。</desc>
+  <desc id="description">一帧被重新拼接的影片片段：珠光白与珊瑚橙两个半帧沿对角错位咬合，左上嵌着播放三角，右下点亮一枚 AI 创作星芒。</desc>
   <defs>
-    <linearGradient id="rc-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22222A"/>
-      <stop offset="1" stop-color="#0F0F13"/>
+    <linearGradient id="rc-bg" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#252733"/>
+      <stop offset="52%" stop-color="#15161D"/>
+      <stop offset="100%" stop-color="#0B0C10"/>
     </linearGradient>
-    <linearGradient id="rc-accent" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#FF4D6D"/>
-      <stop offset="1" stop-color="#FF8A3D"/>
+    <radialGradient id="rc-glow-warm" cx="78%" cy="80%" r="55%">
+      <stop offset="0%" stop-color="#FF5E42" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF5E42" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rc-glow-cool" cx="18%" cy="12%" r="52%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rc-rim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
     </linearGradient>
-    <clipPath id="rc-upper"><polygon points="0,0 63,0 0,63"/></clipPath>
-    <clipPath id="rc-lower"><polygon points="64,1 64,64 1,64"/></clipPath>
+    <linearGradient id="rc-white" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E7E9F0"/>
+    </linearGradient>
+    <linearGradient id="rc-accent" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF3B6B"/>
+      <stop offset="48%" stop-color="#FF6242"/>
+      <stop offset="100%" stop-color="#FF9A3D"/>
+    </linearGradient>
+    <linearGradient id="rc-accent-sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="rc-pane-shadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="rc-upper">
+      <polygon points="0,0 61.5,0 0,61.5"/>
+    </clipPath>
+    <clipPath id="rc-lower">
+      <polygon points="64,2.5 64,64 2.5,64"/>
+    </clipPath>
   </defs>
+
+  <!-- Obsidian studio squircle housing -->
   <rect width="64" height="64" rx="15.5" fill="url(#rc-bg)"/>
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.9" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
-  <g clip-path="url(#rc-upper)" transform="translate(-1 -1)">
-    <rect x="13" y="13" width="38" height="38" rx="9" fill="#F7F7F8"/>
-    <path d="M23.5 21.6 L32.6 27 L23.5 32.4 Z" fill="#141418" stroke="#141418" stroke-width="1.6" stroke-linejoin="round"/>
+  <rect width="64" height="64" rx="15.5" fill="url(#rc-glow-cool)"/>
+  <rect width="64" height="64" rx="15.5" fill="url(#rc-glow-warm)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.9" fill="none" stroke="url(#rc-rim)" stroke-width="1.25"/>
+
+  <!-- Upper-left source frame + play mark -->
+  <g filter="url(#rc-pane-shadow)">
+    <g clip-path="url(#rc-upper)" transform="translate(-1.15 -1.15)">
+      <rect x="13" y="13" width="38" height="38" rx="9.5" fill="url(#rc-white)"/>
+      <path d="M23.6 21.1 L32.7 26.5 L23.6 31.9 Z" fill="#14151B" stroke="#14151B" stroke-width="1.9" stroke-linejoin="round"/>
+    </g>
   </g>
-  <g clip-path="url(#rc-lower)" transform="translate(1 1)">
-    <rect x="13" y="13" width="38" height="38" rx="9" fill="url(#rc-accent)"/>
+
+  <!-- Lower-right remixed frame + AI spark -->
+  <g filter="url(#rc-pane-shadow)">
+    <g clip-path="url(#rc-lower)" transform="translate(1.15 1.15)">
+      <rect x="13" y="13" width="38" height="38" rx="9.5" fill="url(#rc-accent)"/>
+      <rect x="13" y="13" width="38" height="38" rx="9.5" fill="url(#rc-accent-sheen)"/>
+      <!-- 4-point studio remix spark -->
+      <path d="M40.5 34.4 C40.8 37.9 42.1 39.2 45.6 39.5 C42.1 39.8 40.8 41.1 40.5 44.6 C40.2 41.1 38.9 39.8 35.4 39.5 C38.9 39.2 40.2 37.9 40.5 34.4 Z" fill="#FFFFFF" fill-opacity="0.94"/>
+    </g>
   </g>
 </svg>
