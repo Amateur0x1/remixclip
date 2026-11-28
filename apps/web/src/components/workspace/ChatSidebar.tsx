@@ -156,18 +156,23 @@ export function ChatSidebar({
     return (
       <div
         key={project.id}
-        className={cn('group/project relative flex min-w-0 items-center rounded-md transition-colors', highlighted ? 'glass-chosen' : 'hover:bg-secondary/70 focus-within:bg-secondary/70')}
+        className={cn(
+          'group/project relative flex min-w-0 items-center rounded-md transition-colors',
+          highlighted
+            ? 'glass-chosen before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand'
+            : 'hover:bg-secondary/60 focus-within:bg-secondary/60',
+        )}
       >
         <button
           type="button"
           aria-current={highlighted ? 'true' : undefined}
           className={cn(
-            'flex h-9 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[inherit] bg-transparent pr-2.5 pl-2.5 text-left text-[14px] transition-colors group-hover/project:pr-9 group-focus-within/project:pr-9 [@media(hover:none)]:pr-9',
-            highlighted ? 'font-medium text-foreground' : 'font-normal text-foreground/85',
+            'flex h-8 min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[inherit] bg-transparent pr-2.5 pl-2.5 text-left text-[13px] transition-colors group-hover/project:pr-8 group-focus-within/project:pr-8 [@media(hover:none)]:pr-8',
+            highlighted ? 'font-medium text-foreground' : 'font-normal text-foreground/80 hover:text-foreground',
           )}
           onClick={() => onSelectProject(project.id)}
         >
-          <FolderClosed className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <FolderClosed className={cn('size-3.5 shrink-0 transition-colors', highlighted ? 'text-foreground' : 'text-muted-foreground')} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{projectDisplayName(project, t)}</span>
           {running && (
             <span className="shrink-0 text-muted-foreground" role="status" aria-label={t('sidebar.running')}>
@@ -244,8 +249,8 @@ export function ChatSidebar({
       {/* Search: filters the active project's chats in place; the row turns into an input on click. */}
       <div className="flex shrink-0 flex-col gap-0.5 px-2">
         {sidebarSearchOpen ? (
-          <label className="flex h-9 items-center gap-2 rounded-sm bg-accent px-2.5 text-[14px]">
-            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <label className="flex h-8 items-center gap-2 rounded-md border border-border bg-secondary/70 px-2.5 text-[13px]">
+            <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               autoFocus
               aria-label={t('sidebar.searchAria')}
@@ -284,41 +289,41 @@ export function ChatSidebar({
                 setSidebarQuery('');
               }}
             >
-              <X className="size-4" aria-hidden="true" />
+              <X className="size-3.5" aria-hidden="true" />
             </button>
           </label>
         ) : (
           <button
             ref={sidebarSearchToggleRef}
             type="button"
-            className="flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[14px] text-foreground/85 outline-none transition-colors hover:bg-secondary focus-visible:bg-secondary"
+            className="flex h-8 w-full items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-2.5 text-left text-[13px] text-muted-foreground outline-none transition-colors hover:border-border hover:bg-secondary/70 hover:text-foreground focus-visible:bg-secondary"
             onClick={() => {
               setSidebarSearchOpen(true);
               setSidebarQuery('');
             }}
           >
-            <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{t('sidebar.search')}</span>
-            <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
-              <Kbd className="h-5 min-w-5 px-1"><Command className="size-3" /></Kbd>
-              <Kbd className="h-5 min-w-5 px-1 text-[11px]">K</Kbd>
+            <span className="flex shrink-0 items-center gap-0.5" aria-hidden="true">
+              <Kbd className="h-4.5 min-w-4.5 px-1"><Command className="size-2.5" /></Kbd>
+              <Kbd className="h-4.5 min-w-4.5 px-1 text-[10.5px]">K</Kbd>
             </span>
           </button>
         )}
       </div>
 
       {/* Top-level destinations (对话 / 素材库) are sidebar controls; the main headers only carry titles. */}
-      <div className="pt-1.5">
+      <div className="pt-2">
         <WorkspaceNav value={activeTab} onChange={onTabChange} />
       </div>
 
       {/* Radix's table content container gets widened by long names; use block so truncation fits the sidebar width. */}
-      <ScrollArea className="min-h-0 min-w-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
-        <div className="w-full min-w-0 px-2 pt-2 pb-5">
-          {workflowError && <p role="alert" className="mx-0.5 mb-2 rounded-sm bg-secondary p-2 text-[12.5px] text-foreground">{workflowError}</p>}
-          <section aria-label={t('sidebar.projectsAria')} className="min-w-0">
-            <div className="flex h-7 items-center justify-between pr-1 pl-2.5">
-              <h3 className="text-[12px] font-normal text-muted-foreground">{t('sidebar.projects')}</h3>
+      <ScrollArea className="mt-2 min-h-0 min-w-0 flex-1 border-t border-border/60 [&>[data-slot=scroll-area-viewport]>div]:block!">
+        <div className="w-full min-w-0 px-2 pt-2.5 pb-5">
+          {workflowError && <p role="alert" className="mx-0.5 mb-2 rounded-md bg-secondary p-2 text-[12.5px] text-foreground">{workflowError}</p>}
+          <section aria-label={t('sidebar.projectsAria')} className="min-w-0 space-y-0.5">
+            <div className="mb-1 flex h-6 items-center justify-between pr-1 pl-2.5">
+              <h3 className="text-[11px] font-medium tracking-wider text-muted-foreground/80 uppercase">{t('sidebar.projects')}</h3>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -356,14 +361,14 @@ export function ChatSidebar({
         and the language switcher. The trailing agent name + dot keep "who runs my chats" visible
         without a second row, and nothing here scrolls with the recent list.
       */}
-      <div className="shrink-0 px-2 pb-2">
+      <div className="shrink-0 border-t border-border/60 px-2 py-2">
         <button
           type="button"
           aria-label={t('sidebar.settingsAria')}
           aria-current={settingsOpen ? 'page' : undefined}
           className={cn(
-            'flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] outline-none transition-colors hover:bg-secondary hover:text-foreground focus-visible:bg-secondary',
-            settingsOpen ? 'bg-secondary text-foreground' : 'text-muted-foreground',
+            'flex h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors hover:bg-secondary hover:text-foreground focus-visible:bg-secondary',
+            settingsOpen ? 'bg-secondary font-medium text-foreground' : 'text-muted-foreground',
           )}
           onClick={onOpenSettings}
         >

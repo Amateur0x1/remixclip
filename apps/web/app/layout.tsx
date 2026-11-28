@@ -21,15 +21,19 @@ export const metadata: Metadata = {
   icons: { icon: '/remixclip-logo.svg' },
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('remixclip:theme')||'dark';var d=t==='dark'||(t==='system'&&!window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){document.documentElement.classList.add('dark');}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    // lang keeps its static default value: the language preference is client state
-    // (localStorage / system locale), and I18nProvider syncs it once mounted.
-    <html lang="zh-CN">
+    // lang & dark class keep static defaults; ThemeProvider / I18nProvider sync client state once mounted.
+    <html lang="zh-CN" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       {/* The Electron shell injects remixclip-electron-macos into body after page load (to hide
           the native title bar styling); this is an intentional client-side difference that React
           does not need to correct during hydration. */}

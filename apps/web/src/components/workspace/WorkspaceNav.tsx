@@ -40,13 +40,13 @@ export function WorkspaceNav({
             aria-current={active ? 'page' : undefined}
             onClick={() => onChange(option.id)}
             className={cn(
-              'flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[14px] outline-none transition-colors',
+              'flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-[13px] outline-none transition-colors',
               active
-                ? 'glass-chosen font-medium text-foreground'
-                : 'font-normal text-foreground/85 hover:bg-secondary focus-visible:bg-secondary',
+                ? 'bg-secondary font-medium text-foreground shadow-[inset_0_1px_0_var(--glass-inner)]'
+                : 'font-normal text-muted-foreground hover:bg-secondary/60 hover:text-foreground focus-visible:bg-secondary/60',
             )}
           >
-            <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Icon className={cn('size-4 shrink-0 transition-colors', active ? 'text-foreground' : 'text-muted-foreground')} aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate">{option.label}</span>
           </button>
         );

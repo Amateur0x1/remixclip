@@ -383,7 +383,7 @@ export function ChatConversationPane({
       <header
         data-remixclip-titlebar
         data-remixclip-sidebar-chrome={sidebarCollapsed || sidebarCompact ? '' : undefined}
-        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 px-3"
+        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-border/60 px-3"
       >
         {(sidebarCollapsed || sidebarCompact) && (
           <Tooltip>
@@ -444,7 +444,7 @@ export function ChatConversationPane({
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="flex items-center gap-1.5 rounded-full border border-border/70 bg-secondary/70 px-2.5 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     onClick={onOpenSettings}
                     aria-label={t('chat.switchAgent')}
                   >
@@ -579,12 +579,15 @@ export function ChatConversationPane({
               onScroll={handleScroll}
               onWheel={handleWheel}
             >
-              <div className="flex h-fit w-full max-w-[600px] flex-col">
+              <div className="flex min-h-full w-full max-w-[760px] flex-col">
                 {messages.length === 0 && !isRunning && (
-                  <div className="pt-24 text-center text-muted-foreground">
-                    <img className="mx-auto mb-4 block size-12 rounded-xl shadow-sm" src="/remixclip-logo.svg" alt="" width="48" height="48" />
-                    <h2 className="text-2xl font-semibold tracking-tight text-foreground">{t('chat.blankTitle')}</h2>
-                    <p className="mt-2 text-sm">{t('chat.blankDesc')}</p>
+                  <div className="my-auto flex flex-col items-center py-12 text-center text-muted-foreground">
+                    <div className="relative mb-5">
+                      <div className="pointer-events-none absolute -inset-4 rounded-full bg-brand/20 blur-xl" aria-hidden="true" />
+                      <img className="relative block size-13 rounded-2xl shadow-md ring-1 ring-white/10" src="/remixclip-logo.svg" alt="" width="52" height="52" />
+                    </div>
+                    <h2 className="text-[24px] font-semibold tracking-tight text-foreground">{t('chat.blankTitle')}</h2>
+                    <p className="mt-2 max-w-md text-[13.5px] leading-6 text-muted-foreground">{t('chat.blankDesc')}</p>
                   </div>
                 )}
 
@@ -643,7 +646,7 @@ export function ChatConversationPane({
 
           {/* The input area no longer slices itself off with border-top: it's a floating white rounded card that hovers above the messages via shadow. */}
           <div className="flex shrink-0 justify-center px-4 pb-4 md:px-6">
-            <div className="w-full max-w-[600px]">
+            <div className="w-full max-w-[760px]">
               {workflowError && <div role="alert" className={styles.pathError}>{workflowError}</div>}
               {!agentConnected && (
                 <div role="status" className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs leading-5">
@@ -675,7 +678,7 @@ export function ChatConversationPane({
               {agent?.quota?.status === 'exhausted' && (
                 <div
                   role="status"
-                  className="mb-2 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11.5px] leading-5 text-amber-700 dark:text-amber-300"
+                  className="mb-2 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11.5px] leading-5 text-warning"
                 >
                   <Coins className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -685,7 +688,7 @@ export function ChatConversationPane({
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className="-mr-1 shrink-0 text-amber-700 hover:bg-amber-500/10 hover:text-amber-800 dark:text-amber-300"
+                    className="-mr-1 shrink-0 text-warning hover:bg-warning/15 hover:text-warning"
                     onClick={onOpenSettings}
                   >
                     {t('settings.quotaOpenSettings')}

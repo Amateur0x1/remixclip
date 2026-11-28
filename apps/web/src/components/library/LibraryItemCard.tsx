@@ -129,7 +129,7 @@ export function LibraryItemCard({
         className="absolute inset-0 z-10 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       />
       <div
-        className="relative overflow-hidden rounded-xl bg-muted ring-1 ring-border/60"
+        className="relative overflow-hidden rounded-xl bg-muted ring-1 ring-border/70 transition-[box-shadow,ring-color] duration-300 group-hover:ring-foreground/25 group-hover:shadow-[0_14px_30px_-14px_rgba(0,0,0,0.55)]"
         style={{ aspectRatio: aspect }}
       >
         {cover ? (
@@ -212,8 +212,8 @@ export function LibraryItemCard({
 
       </div>
 
-      <div className="relative mt-2 min-w-0 px-0.5">
-        <p className="line-clamp-2 text-[13px] font-medium leading-5 text-foreground/90">{title}</p>
+      <div className="relative mt-2.5 min-w-0 px-0.5">
+        <p className="line-clamp-2 text-[13px] font-medium leading-5 text-foreground/95 transition-colors group-hover:text-foreground">{title}</p>
         <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="truncate">{item.publishedAt ? formatPublishedAt(item.publishedAt) : translate('library.justImported')}</span>
           <span className="flex shrink-0 items-center gap-1.5">

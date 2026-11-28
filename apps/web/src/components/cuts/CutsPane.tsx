@@ -79,7 +79,7 @@ export function CutsPane({
       <header
         data-remixclip-titlebar
         data-remixclip-sidebar-chrome={sidebarCollapsed || sidebarCompact ? '' : undefined}
-        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 px-3"
+        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-border/60 px-3"
       >
         {(sidebarCollapsed || sidebarCompact) && (
           <Tooltip>
@@ -215,7 +215,7 @@ function CutCard({
     : null;
 
   return (
-    <article className="group overflow-hidden rounded-xl border border-border/70 bg-card transition-colors hover:border-border">
+    <article className="group overflow-hidden rounded-xl border border-border/70 bg-card transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-foreground/20 hover:shadow-lg">
       <button
         type="button"
         onClick={onPreview}

@@ -17,6 +17,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -156,7 +157,7 @@ export function LibraryPane({
       <header
         data-remixclip-titlebar
         data-remixclip-sidebar-chrome={sidebarCollapsed || sidebarCompact ? '' : undefined}
-        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 px-3"
+        className="@container/chat-header flex h-12 min-w-0 shrink-0 items-center gap-1.5 border-b border-border/60 px-3"
       >
         {(sidebarCollapsed || sidebarCompact) && (
           <Tooltip>
@@ -228,8 +229,8 @@ export function LibraryPane({
       </header>
 
       {/* Filters and search */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-3 pt-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {platformOptions.map((option) => {
             const active = lib.platform === option.key;
             return (
@@ -238,8 +239,10 @@ export function LibraryPane({
                 type="button"
                 onClick={() => lib.setPlatform(option.key)}
                 className={cn(
-                  'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] outline-none transition-colors',
-                  active ? 'bg-foreground text-background' : 'bg-secondary/70 text-muted-foreground hover:text-foreground',
+                  'flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-medium outline-none transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'border border-border/60 bg-secondary/50 text-muted-foreground hover:border-border hover:bg-secondary hover:text-foreground',
                 )}
               >
                 {option.key !== 'all' && (
@@ -250,14 +253,14 @@ export function LibraryPane({
                   />
                 )}
                 {option.label}
-                <span className={cn('tabular-nums', active ? 'text-background/65' : 'text-muted-foreground/70')}>{option.count}</span>
+                <span className={cn('tabular-nums text-[11px]', active ? 'text-primary-foreground/70' : 'text-muted-foreground/70')}>{option.count}</span>
               </button>
             );
           })}
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <label className="flex h-8 w-40 items-center gap-1.5 rounded-md border border-border/70 bg-background/60 px-2.5 transition-colors focus-within:border-gray-500 sm:w-52">
+          <label className="flex h-8 w-44 items-center gap-1.5 rounded-lg border border-border/70 bg-secondary/40 px-2.5 transition-colors focus-within:border-ring/70 focus-within:bg-secondary/70 sm:w-56">
             <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <input
               value={lib.query}
@@ -266,9 +269,19 @@ export function LibraryPane({
               aria-label={t('library.searchAria')}
               className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground"
             />
+            {lib.query && (
+              <button
+                type="button"
+                aria-label={t('common.clear')}
+                onClick={() => lib.setQuery('')}
+                className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <X className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
           </label>
           <Select value={lib.sort} onValueChange={(value) => lib.setSort(value as LibrarySort)}>
-            <SelectTrigger size="sm" className="h-8 w-[104px] gap-1 border-border/70 bg-background/60 px-2 text-[12px]" aria-label={t('library.sortAria')}>
+            <SelectTrigger size="sm" className="h-8 w-[108px] gap-1 rounded-lg border-border/70 bg-secondary/40 px-2.5 text-[12px]" aria-label={t('library.sortAria')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">
