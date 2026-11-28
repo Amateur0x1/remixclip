@@ -2,7 +2,7 @@
 // Copyright 2026 RemixClip
 // Vendored from social-media-sniffer@0a68863 (extension/), modified for RemixClip.
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, type CSSProperties } from "react";
 import {
   loadData,
   loadOpenPin,
@@ -33,49 +33,86 @@ interface PlatformDef {
   /** emoji or image path (leading / or . is treated as an image) */
   icon: string;
   color: string;
+  /** Dark-mode-safe accent (avoids black-on-black for Douyin / X). */
+  darkColor: string;
   enabled: boolean;
 }
 
 const PLATFORMS: PlatformDef[] = [
-  { key: "xhs", label: "小红书", icon: "/platform-xhs.png", color: "#ff6b6b", enabled: true },
-  { key: "bilibili", label: "B站", icon: "📺", color: "#00a1d6", enabled: true },
-  { key: "douyin", label: "抖音", icon: "🎵", color: "#111", enabled: true },
-  { key: "pinterest", label: "Pinterest", icon: "📌", color: "#e60023", enabled: true },
-  { key: "youtube", label: "YouTube", icon: "▶️", color: "#ff0033", enabled: true },
-  { key: "twitter", label: "X", icon: "𝕏", color: "#0f1419", enabled: true },
-  { key: "instagram", label: "Instagram", icon: "📸", color: "#e1306c", enabled: true },
+  { key: "xhs", label: "小红书", icon: "/platform-xhs.png", color: "#ff4d5a", darkColor: "#ff6b76", enabled: true },
+  { key: "bilibili", label: "B站", icon: "📺", color: "#00a1d6", darkColor: "#38bdf8", enabled: true },
+  { key: "douyin", label: "抖音", icon: "🎵", color: "#14161a", darkColor: "#f43f5e", enabled: true },
+  { key: "pinterest", label: "Pinterest", icon: "📌", color: "#e60023", darkColor: "#fb7185", enabled: true },
+  { key: "youtube", label: "YouTube", icon: "▶️", color: "#ff0033", darkColor: "#f87171", enabled: true },
+  { key: "twitter", label: "X", icon: "𝕏", color: "#0f1419", darkColor: "#e5e7eb", enabled: true },
+  { key: "instagram", label: "Instagram", icon: "📸", color: "#e1306c", darkColor: "#f472b6", enabled: true },
 ];
 
 /** Platforms that only ever capture the detail page the user opened, so one note is "the" capture. */
 const DETAIL_ONLY_PLATFORMS: PlatformKey[] = ["pinterest", "youtube", "twitter", "instagram"];
 
-/** Determine whether icon is an image path or an emoji */
+const THEME_KEY = "remixclip:companion:theme";
+
 function isImageIcon(icon: string): boolean {
   return icon.startsWith("/") || icon.startsWith(".");
 }
 
+function formatCompact(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return "0";
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, "")}万`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(n);
+}
+
+function formatDuration(seconds?: number): string {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return "";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(s).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 type TabKey = "explore" | "user";
+type MediaFilter = "all" | "video" | "image";
+type ToastTone = "success" | "error" | "info";
+type ThemeMode = "dark" | "light";
 
 function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
   const [platform, setPlatform] = useState<PlatformKey>("xhs");
-  /** Rail hover: inline styles cannot express :hover, and the tile tint must not fight the selected state. */
-  const [hoveredPlatform, setHoveredPlatform] = useState<PlatformKey | null>(null);
   const [data, setData] = useState<SnifferData | null>(null);
   const [tab, setTab] = useState<TabKey>("explore");
+  const [query, setQuery] = useState("");
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  /** user_id of the selected creator in the creator tab */
   const [selectedUsers, setSelectedUsers] = useState<Set<string>>(new Set());
-  /** Creator currently expanded in the user tab */
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
-  /** Pinterest: the pin the browser currently sits on; the list shows this one only. */
   const [openPin, setOpenPin] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     void loadOpenPin().then(setOpenPin).catch(() => {});
   }, []);
 
-  // Open on the platform the browser was last capturing: each platform writes to its own storage
-  // slice, so defaulting to 小红书 made a Pinterest capture look like "什么都没嗅探到".
   useEffect(() => {
     let cancelled = false;
     void loadRememberedPlatform()
@@ -96,13 +133,16 @@ function App() {
   const [linkError, setLinkError] = useState("");
   const [checking, setChecking] = useState(false);
   const [sending, setSending] = useState(false);
-  const [sendStatus, setSendStatus] = useState("");
-  /** Last port that answered; callbacks read the ref so they never close over a stale value. */
+  const [toast, setToast] = useState<{ text: string; tone: ToastTone } | null>(null);
   const portRef = useRef<number | null>(null);
-  /** The blocking prompt is shown once per offline episode, so 「先离线使用」 actually sticks. */
   const promptedRef = useRef(false);
 
+  const showToast = useCallback((text: string, tone: ToastTone = "info") => {
+    setToast({ text, tone });
+  }, []);
+
   const activePlatform = PLATFORMS.find((p) => p.key === platform)!;
+  const activeAccent = theme === "dark" ? activePlatform.darkColor : activePlatform.color;
 
   const refresh = useCallback(async () => {
     try {
@@ -113,10 +153,6 @@ function App() {
     }
   }, [platform]);
 
-  /**
-   * The whole "connection" flow: try the remembered port, then the defaults. No handshake, no
-   * token — the daemon answering on a port is the connection.
-   */
   const checkConnection = useCallback(async (options: { prompt?: boolean; announce?: boolean } = {}) => {
     setChecking(true);
     setLinkStatus("checking");
@@ -130,7 +166,7 @@ function App() {
         setLinkOpen(true);
       }
       if (options.announce) {
-        setSendStatus(`没有检测到 RemixClip（已试 ${portCandidates(portRef.current).join(" / ")}）`);
+        showToast(`未检测到 RemixClip（已试 ${portCandidates(portRef.current).join(" / ")}）`, "error");
       }
       return null;
     }
@@ -142,12 +178,10 @@ function App() {
     promptedRef.current = false;
     await saveRemixclipConfig({ port: found });
     void greetRemixclip(found);
-    if (options.announce) setSendStatus(`已连接 RemixClip（端口 ${found}）`);
+    if (options.announce) showToast(`已连接 RemixClip（端口 ${found}）`, "success");
     return found;
-  }, []);
+  }, [showToast]);
 
-  // Every panel open (the side panel mounts on open) probes the daemon once; a miss opens the
-  // blocking port prompt instead of letting 「发送」 fail later with a generic network error.
   useEffect(() => {
     void loadRemixclipConfig().then(async (config) => {
       portRef.current = config.port;
@@ -156,7 +190,6 @@ function App() {
     });
   }, [checkConnection]);
 
-  // Coming back to the panel re-checks: the app may have been started/restarted meanwhile.
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") void checkConnection({ prompt: true });
@@ -165,7 +198,6 @@ function App() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [checkConnection]);
 
-  // While connected, a light heartbeat keeps the app's dialog honest and notices a dead daemon.
   useEffect(() => {
     if (linkStatus !== "online") return;
     const timer = setInterval(async () => {
@@ -181,8 +213,6 @@ function App() {
     return () => clearInterval(timer);
   }, [linkStatus]);
 
-  // Offline: keep watching quietly, so starting the app after opening the panel connects by itself
-  // (this also closes the port prompt) instead of leaving the user stuck on 「没有检测到」.
   useEffect(() => {
     if (linkStatus !== "offline") return;
     const timer = setInterval(async () => {
@@ -197,24 +227,32 @@ function App() {
       await saveRemixclipConfig({ port: found });
       void greetRemixclip(found);
       setLinkOpen(false);
-      setSendStatus(`已连接 RemixClip（端口 ${found}）`);
+      showToast(`已连接 RemixClip（端口 ${found}）`, "success");
     }, 5_000);
     return () => clearInterval(timer);
-  }, [linkStatus]);
+  }, [linkStatus, showToast]);
 
   useEffect(() => {
-    if (!sendStatus) return;
-    const timer = setTimeout(() => setSendStatus(""), 8000);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [sendStatus]);
+  }, [toast]);
+
+  // Esc closes the connection modal
+  useEffect(() => {
+    if (!linkOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setLinkOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [linkOpen]);
 
   useEffect(() => {
     const channel = chrome.runtime.connect({ name: "sidepanel" });
     refresh();
     const listener = (msg: { type?: string; platform?: PlatformKey }) => {
       if (msg.type === "SNIFFER_UPDATED") {
-        // Only refresh when the current platform's data updates, or always when no
-        // platform is specified
         if (!msg.platform || msg.platform === platform) refresh();
         if (msg.platform === "pinterest") void loadOpenPin().then(setOpenPin).catch(() => {});
       }
@@ -230,9 +268,6 @@ function App() {
 
   const exploreNotes = useMemo(() => {
     if (!data) return [];
-    // Pinterest is detail-only: every pin the user clicked into accumulates here, newest first.
-    // Captures the old builds made from the explore feed stay out of the list (they were never
-    // opened), but nothing is deleted — the user's own captures are never thrown away.
     if (platform === "pinterest") {
       return Object.values(data.notes)
         .filter((n) => n.source === "note_detail")
@@ -250,17 +285,13 @@ function App() {
       .sort((a, b) => (b.time || 0) - (a.time || 0));
   }, [data]);
 
-  // Card data of user pages (user_posted API)
   const userCards = useMemo(() => {
     if (!data) return [];
     return data.noteCards.filter((c) => c.source_user_id);
   }, [data]);
 
-  // Creator grouping
   const userGroups = useMemo(() => {
     if (!data) return [];
-
-    // Also include creators that have data but no profile
     const allUserIds = new Set<string>();
     userNotes.forEach((n) => n.source_user_id && allUserIds.add(n.source_user_id));
     userCards.forEach((c) => c.source_user_id && allUserIds.add(c.source_user_id));
@@ -279,21 +310,48 @@ function App() {
     }).sort((a, b) => b.total - a.total);
   }, [data, userNotes, userCards]);
 
-  // ── Selection logic ──
-  // explore tab: selects note_id
-  // user tab creator list: selects creator user_id
-  // user tab after expanding: selects note_id
+  // ── Search & media filter ──
+  const normalizedQuery = query.trim().toLowerCase();
 
-  // "Send to RemixClip" should mean the pin the user just opened; the rest of the accumulated
-  // list stays available for manual selection.
+  const filterNote = useCallback(
+    (note: NoteEntry) => {
+      if (mediaFilter === "video" && note.type !== "video") return false;
+      if (mediaFilter === "image" && note.type === "video") return false;
+      if (!normalizedQuery) return true;
+      const haystack = [note.title, note.desc, note.author, ...(note.tags ?? [])]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(normalizedQuery);
+    },
+    [mediaFilter, normalizedQuery],
+  );
+
+  const visibleExploreNotes = useMemo(() => exploreNotes.filter(filterNote), [exploreNotes, filterNote]);
+
+  const visibleUserGroups = useMemo(() => {
+    if (!normalizedQuery) return userGroups;
+    return userGroups.filter((g) => g.user_name.toLowerCase().includes(normalizedQuery));
+  }, [userGroups, normalizedQuery]);
+
+  const expandedGroup = useMemo(
+    () => (expandedUser ? userGroups.find((g) => g.user_id === expandedUser) ?? null : null),
+    [userGroups, expandedUser],
+  );
+
+  const visibleExpandedNotes = useMemo(
+    () => (expandedGroup ? expandedGroup.notes.filter(filterNote) : []),
+    [expandedGroup, filterNote],
+  );
+
+  // ── Selection logic ──
+
   useEffect(() => {
     if (platform !== "pinterest" || !openPin) return;
     if (!data?.notes[openPin]) return;
     setSelected((prev) => (prev.size === 1 && prev.has(openPin) ? prev : new Set([openPin])));
   }, [platform, openPin, data]);
 
-  // Same contract for the other detail-only platforms: preselect whatever just landed, without
-  // hiding the older captures.
   const lastTopNote = useRef<Partial<Record<PlatformKey, string>>>({});
   useEffect(() => {
     if (!DETAIL_ONLY_PLATFORMS.includes(platform)) return;
@@ -303,24 +361,16 @@ function App() {
     setSelected(new Set([top]));
   }, [platform, exploreNotes]);
 
-  /** Whether currently in creator selection mode (user tab not expanded) */
   const isUserListMode = tab === "user" && !expandedUser;
 
   const currentNoteIds = useMemo(() => {
-    if (tab === "explore") return exploreNotes.map((n) => n.note_id);
-    if (tab === "user" && expandedUser) {
-      const group = userGroups.find((g) => g.user_id === expandedUser);
-      return group ? group.notes.map((n) => n.note_id) : [];
-    }
+    if (tab === "explore") return visibleExploreNotes.map((n) => n.note_id);
+    if (tab === "user" && expandedUser) return visibleExpandedNotes.map((n) => n.note_id);
     return [];
-  }, [tab, exploreNotes, userGroups, expandedUser]);
+  }, [tab, visibleExploreNotes, expandedUser, visibleExpandedNotes]);
 
-  const currentUserIds = useMemo(() => {
-    return userGroups.map((g) => g.user_id);
-  }, [userGroups]);
+  const currentUserIds = useMemo(() => visibleUserGroups.map((g) => g.user_id), [visibleUserGroups]);
 
-  // Only count comments of notes in the current view, so the number doesn't mismatch when
-  // switching tabs
   const commentCount = useMemo(() => {
     if (!data) return 0;
     return currentNoteIds.reduce((acc, id) => acc + (data.comments[id]?.length ?? 0), 0);
@@ -335,19 +385,13 @@ function App() {
   const toggleAll = () => {
     if (isUserListMode) {
       const next = new Set(selectedUsers);
-      if (allSelected) {
-        currentUserIds.forEach((id) => next.delete(id));
-      } else {
-        currentUserIds.forEach((id) => next.add(id));
-      }
+      if (allSelected) currentUserIds.forEach((id) => next.delete(id));
+      else currentUserIds.forEach((id) => next.add(id));
       setSelectedUsers(next);
     } else {
       const next = new Set(selected);
-      if (allSelected) {
-        currentNoteIds.forEach((id) => next.delete(id));
-      } else {
-        currentNoteIds.forEach((id) => next.add(id));
-      }
+      if (allSelected) currentNoteIds.forEach((id) => next.delete(id));
+      else currentNoteIds.forEach((id) => next.add(id));
       setSelected(next);
     }
   };
@@ -366,112 +410,143 @@ function App() {
     setSelectedUsers(next);
   };
 
-  // Assemble the export content (JSON download and send-to-RemixClip share the same data).
-  const buildExportPayload = useCallback((): { payload: RemixclipExportPayload; filename: string } | null => {
-    if (!data) return null;
-    const exportedAt = new Date().toISOString();
-    const date = exportedAt.slice(0, 10);
+  const buildExportPayload = useCallback(
+    (singleNoteId?: string): { payload: RemixclipExportPayload; filename: string } | null => {
+      if (!data) return null;
+      const exportedAt = new Date().toISOString();
+      const date = exportedAt.slice(0, 10);
 
-    // Creator list mode: export by creator
-    if (isUserListMode && selectedUsers.size > 0) {
-      const exportUsers = userGroups
-        .filter((g) => selectedUsers.has(g.user_id))
-        .map((g) => {
-          const comments: Record<string, unknown> = {};
-          for (const note of g.notes) {
-            if (data.comments[note.note_id]) {
-              comments[note.note_id] = data.comments[note.note_id];
-            }
-          }
-          return {
-            user_id: g.user_id,
-            user_name: g.user_name,
-            notes: g.notes,
-            cards: g.cards,
+      if (singleNoteId) {
+        const note = data.notes[singleNoteId];
+        if (!note) return null;
+        const comments: Record<string, unknown> = {};
+        if (data.comments[singleNoteId]) comments[singleNoteId] = data.comments[singleNoteId];
+        return {
+          payload: {
+            platform,
+            notes: [note],
             comments,
-          };
-        });
+            exported_count: 1,
+            exported_at: exportedAt,
+          },
+          filename: `${platform}-${singleNoteId}-${date}.json`,
+        };
+      }
+
+      if (isUserListMode && selectedUsers.size > 0) {
+        const exportUsers = userGroups
+          .filter((g) => selectedUsers.has(g.user_id))
+          .map((g) => {
+            const comments: Record<string, unknown> = {};
+            for (const note of g.notes) {
+              if (data.comments[note.note_id]) comments[note.note_id] = data.comments[note.note_id];
+            }
+            return {
+              user_id: g.user_id,
+              user_name: g.user_name,
+              notes: g.notes,
+              cards: g.cards,
+              comments,
+            };
+          });
+
+        return {
+          payload: {
+            platform,
+            users: exportUsers,
+            exported_count: exportUsers.length,
+            exported_at: exportedAt,
+          },
+          filename: `${platform}-users-${date}.json`,
+        };
+      }
+
+      if (selected.size === 0) return null;
+
+      const exportNotes: NoteEntry[] = [];
+      const exportComments: Record<string, unknown> = {};
+
+      for (const id of selected) {
+        const note = data.notes[id];
+        if (note) exportNotes.push(note);
+        if (data.comments[id]) exportComments[id] = data.comments[id];
+      }
 
       return {
         payload: {
           platform,
-          users: exportUsers,
-          exported_count: exportUsers.length,
+          notes: exportNotes,
+          comments: exportComments,
+          exported_count: exportNotes.length,
           exported_at: exportedAt,
         },
-        filename: `${platform}-users-${date}.json`,
+        filename: `${platform}-${tab}-${date}.json`,
       };
-    }
+    },
+    [data, selected, selectedUsers, isUserListMode, userGroups, tab, platform],
+  );
 
-    // Note mode
-    if (selected.size === 0) return null;
-
-    const exportNotes: NoteEntry[] = [];
-    const exportComments: Record<string, unknown> = {};
-
-    for (const id of selected) {
-      const note = data.notes[id];
-      if (note) exportNotes.push(note);
-      if (data.comments[id]) exportComments[id] = data.comments[id];
-    }
-
-    return {
-      payload: {
-        platform,
-        notes: exportNotes,
-        comments: exportComments,
-        exported_count: exportNotes.length,
-        exported_at: exportedAt,
-      },
-      filename: `${platform}-${tab}-${date}.json`,
-    };
-  }, [data, selected, selectedUsers, isUserListMode, userGroups, tab, platform]);
-
-  // Main button: when connected, push straight to the library; otherwise open the port prompt.
-  // There is no loose JSON fallback — "export" here means "into RemixClip".
-  const handleExport = useCallback(async () => {
-    const built = buildExportPayload();
-    if (!built) return;
-
-    const current = portRef.current;
-    if (linkStatus !== "online" || current == null) {
-      setLinkError("");
-      setLinkOpen(true);
-      setSendStatus("还没连上 RemixClip：连上后选中的内容会直接进入素材库（离线期间采集不会丢）。");
-      return;
-    }
-
-    setSending(true);
-    setSendStatus("");
-    try {
-      const result = await sendToRemixclip(current, built.payload);
-      setSendStatus(`已发送到 RemixClip：${result.itemCount} 条（新增 ${result.created}，更新 ${result.updated}）`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "发送失败";
-      setSendStatus(message);
-      // Connectivity problems are fixed in the port card, so surface it right there.
-      if (message.includes("连不上")) {
-        setLinkStatus("offline");
-        setLinkError(message);
+  const sendPayload = useCallback(
+    async (built: { payload: RemixclipExportPayload; filename: string } | null) => {
+      if (!built) return;
+      const current = portRef.current;
+      if (linkStatus !== "online" || current == null) {
+        setLinkError("");
         setLinkOpen(true);
+        showToast("尚未连接 RemixClip：连接后即可直接推送到素材库（离线期间采集不会丢失）", "info");
+        return;
       }
-    } finally {
-      setSending(false);
-    }
-  }, [buildExportPayload, linkStatus]);
+
+      setSending(true);
+      setToast(null);
+      try {
+        const result = await sendToRemixclip(current, built.payload);
+        showToast(`已发送到 RemixClip：${result.itemCount} 条（新增 ${result.created}，更新 ${result.updated}）`, "success");
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "发送失败";
+        showToast(message, "error");
+        if (message.includes("连不上")) {
+          setLinkStatus("offline");
+          setLinkError(message);
+          setLinkOpen(true);
+        }
+      } finally {
+        setSending(false);
+      }
+    },
+    [linkStatus, showToast],
+  );
+
+  const handleExport = useCallback(async () => {
+    await sendPayload(buildExportPayload());
+  }, [buildExportPayload, sendPayload]);
+
+  const handleQuickSend = useCallback(
+    async (noteId: string) => {
+      if (sending) return;
+      await sendPayload(buildExportPayload(noteId));
+    },
+    [buildExportPayload, sendPayload, sending],
+  );
 
   const handleDownload = useCallback(() => {
     const built = buildExportPayload();
     if (!built) return;
-    downloadJson(built.payload, built.filename);
-    setSendStatus("已下载 JSON 文件");
-  }, [buildExportPayload]);
+    const json = JSON.stringify(built.payload, null, 2);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = built.filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`已导出 ${built.filename}`, "success");
+  }, [buildExportPayload, showToast]);
 
-  /** Manual fallback: probe exactly the port the user typed, and remember it on success. */
   const handleConnect = useCallback(async () => {
     const parsed = parsePort(portDraft);
     if (parsed == null) {
-      setLinkError(`请输入 1-65535 之间的端口号（当前：${portDraft.trim() || "空"}）`);
+      setLinkError(`请输入 1–65535 之间的端口号（当前：${portDraft.trim() || "空"}）`);
       return;
     }
     setChecking(true);
@@ -480,7 +555,7 @@ function App() {
     setChecking(false);
     if (!online) {
       setLinkStatus("offline");
-      setLinkError(`端口 ${parsed} 上没有检测到 RemixClip，确认应用已启动、端口号没填错`);
+      setLinkError(`端口 ${parsed} 上未检测到 RemixClip，请确认应用已启动且端口号一致`);
       return;
     }
     portRef.current = parsed;
@@ -490,102 +565,96 @@ function App() {
     promptedRef.current = false;
     await saveRemixclipConfig({ port: parsed });
     await greetRemixclip(parsed);
-    setSendStatus(`已连接 RemixClip（端口 ${parsed}）`);
-  }, [portDraft]);
+    showToast(`已连接 RemixClip（端口 ${parsed}）`, "success");
+  }, [portDraft, showToast]);
 
-  function downloadJson(obj: unknown, filename: string) {
-    const json = JSON.stringify(obj, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  const handleClear = useCallback(async () => {
-    if (!confirm(`确定清空 ${activePlatform.label} 的所有采集数据？`)) return;
-    // Clearing must go through the service worker: it holds the in-process cache, so
-    // touching storage directly would leave stale data in the cache
+  const executeClear = useCallback(async () => {
+    setConfirmClear(false);
     await chrome.runtime.sendMessage({ type: "SNIFFER_CLEAR", platform });
     setSelected(new Set());
     setSelectedUsers(new Set());
     setExpandedUser(null);
+    setQuery("");
+    setMediaFilter("all");
     await refresh();
-  }, [activePlatform.label, platform, refresh]);
+    showToast(`已清空 ${activePlatform.label} 采集记录`, "info");
+  }, [activePlatform.label, platform, refresh, showToast]);
+
+  const hasAnyData = tab === "explore" ? exploreNotes.length > 0 : userGroups.length > 0;
+  const showMediaPills = tab === "explore" || Boolean(expandedUser);
 
   return (
-    <div style={S.root}>
-      {/* ── Left platform sidebar ── */}
-      <div style={S.sidebar}>
-        <div style={S.sidebarTop}>
+    <div className="rc-root">
+      {/* ── Left platform rail ── */}
+      <aside className="rc-rail" aria-label="平台切换">
+        <div className="rc-rail-list">
           {PLATFORMS.map((p) => {
             const active = platform === p.key;
+            const tileAccent = theme === "dark" ? p.darkColor : p.color;
             return (
-            <button
-              key={p.key}
-              type="button"
-              className="rc-tile"
-              aria-current={active ? "true" : undefined}
-              title={p.enabled ? p.label : `${p.label}（即将支持）`}
-              style={{
-                ...S.platformBtn,
-                // Always spell out both properties: React diffs inline styles by longhand, so
-                // omitting borderColor here is what turned the previous tile's border black.
-                backgroundColor: active
-                  ? p.color + "18"
-                  : hoveredPlatform === p.key ? "rgba(17, 17, 17, 0.04)" : "transparent",
-                borderColor: active ? p.color : "transparent",
-                ...(p.enabled ? {} : S.platformBtnDisabled),
-              }}
-              onMouseEnter={() => setHoveredPlatform(p.key)}
-              onMouseLeave={() => setHoveredPlatform((current) => (current === p.key ? null : current))}
-              onClick={() => {
-                if (!p.enabled || p.key === platform) return;
-                setPlatform(p.key);
-                setSelected(new Set());
-                setSelectedUsers(new Set());
-                setExpandedUser(null);
-                setTab("explore");
-              }}
-              disabled={!p.enabled}
-            >
-              {isImageIcon(p.icon)
-                ? <img src={p.icon} alt={p.label} style={S.platformIconImg} />
-                : <span style={S.platformIcon}>{p.icon}</span>
-              }
-              <span style={{
-                ...S.platformLabel,
-                color: active ? p.color : (p.enabled ? "#666" : "#ccc"),
-                fontWeight: active ? 700 : 400,
-              }}>
-                {p.label}
-              </span>
-            </button>
+              <button
+                key={p.key}
+                type="button"
+                className="rc-tile"
+                aria-current={active ? "true" : undefined}
+                title={p.enabled ? p.label : `${p.label}（即将支持）`}
+                style={{ "--tile-accent": tileAccent } as CSSProperties}
+                onClick={() => {
+                  if (!p.enabled || p.key === platform) return;
+                  setPlatform(p.key);
+                  setSelected(new Set());
+                  setSelectedUsers(new Set());
+                  setExpandedUser(null);
+                  setQuery("");
+                  setMediaFilter("all");
+                  setConfirmClear(false);
+                  setTab("explore");
+                }}
+                disabled={!p.enabled}
+              >
+                {isImageIcon(p.icon) ? (
+                  <img src={p.icon} alt={p.label} className="rc-tile-img" />
+                ) : (
+                  <span className="rc-tile-icon">{p.icon}</span>
+                )}
+                <span className="rc-tile-label">{p.label}</span>
+              </button>
             );
           })}
         </div>
-      </div>
+
+        <div className="rc-rail-footer">
+          <button
+            type="button"
+            className="rc-theme-btn"
+            title={theme === "dark" ? "切换浅色主题" : "切换深色主题"}
+            aria-label={theme === "dark" ? "切换浅色主题" : "切换深色主题"}
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+          >
+            {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+          </button>
+        </div>
+      </aside>
 
       {/* ── Right main content ── */}
-      <div style={S.main}>
+      <main className="rc-main">
         {/* Header */}
-        <div style={{ ...S.header, borderBottomColor: activePlatform.color + "40" }}>
-          <div style={S.headerLeft}>
-            {isImageIcon(activePlatform.icon)
-              ? <img src={activePlatform.icon} alt={activePlatform.label} style={S.headerIconImg} />
-              : <span style={S.headerIcon}>{activePlatform.icon}</span>
-            }
-            <span style={S.headerTitle}>{activePlatform.label}</span>
+        <header className="rc-header">
+          <div className="rc-header-left">
+            {isImageIcon(activePlatform.icon) ? (
+              <img src={activePlatform.icon} alt={activePlatform.label} className="rc-header-img" />
+            ) : (
+              <span className="rc-header-icon">{activePlatform.icon}</span>
+            )}
+            <span className="rc-header-title">{activePlatform.label}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div className="rc-header-right">
             <button
               type="button"
-              style={S.bridgeButton}
+              className="rc-bridge-pill"
               title={
                 linkStatus === "online" && port
-                  ? `已连接 · 端口 ${port}`
+                  ? `已连接 RemixClip · 端口 ${port}`
                   : "连接 RemixClip（自动检测端口）"
               }
               onClick={() => {
@@ -594,65 +663,143 @@ function App() {
               }}
             >
               <span
-                style={{
-                  ...S.dot,
-                  backgroundColor:
-                    linkStatus === "online" ? "#22c55e" : linkStatus === "checking" ? "#f59e0b" : "#c4c4c4",
-                }}
+                className={`rc-dot ${
+                  linkStatus === "online"
+                    ? "rc-dot--online"
+                    : linkStatus === "checking"
+                      ? "rc-dot--checking"
+                      : ""
+                }`}
               />
-              {linkStatus === "online" && port ? `RemixClip :${port}` : "RemixClip"}
+              {linkStatus === "online" && port ? `:${port}` : "未连接"}
             </button>
-            <span style={S.headerBadge}>被动采集</span>
           </div>
-        </div>
+        </header>
 
         {/* Tabs */}
-        <div style={S.tabBar}>
+        <div className="rc-tabs" role="tablist">
           {([
-            ["explore", `发现 (${exploreNotes.length})`],
-            ["user", `博主 (${userGroups.length})`],
-          ] as [TabKey, string][]).map(([key, label]) => (
-            <button
-              key={key}
-              style={{
-                ...(tab === key ? S.tabActive : S.tab),
-                ...(tab === key ? { borderBottomColor: activePlatform.color, color: activePlatform.color } : {}),
-              }}
-              onClick={() => { setTab(key); setExpandedUser(null); }}
-            >
-              {label}
-            </button>
-          ))}
+            ["explore", "发现", exploreNotes.length],
+            ["user", "博主", userGroups.length],
+          ] as [TabKey, string, number][]).map(([key, label, count]) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`rc-tab ${active ? "rc-tab--active" : ""}`}
+                style={active ? ({ "--tab-accent": activeAccent } as CSSProperties) : undefined}
+                onClick={() => {
+                  setTab(key);
+                  setExpandedUser(null);
+                  setConfirmClear(false);
+                }}
+              >
+                <span>{label}</span>
+                <span className="rc-tab-count">{count}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Toolbar */}
-        {(isUserListMode ? currentUserIds.length > 0 : currentNoteIds.length > 0) && (
-          <div style={S.toolbar}>
-            <label style={S.checkboxLabel}>
-              <input type="checkbox" checked={allSelected} onChange={toggleAll} style={S.checkbox} />
-              全选
+        {/* Search & Filter */}
+        {hasAnyData && (
+          <div className="rc-filter-bar">
+            <label className="rc-search-wrap">
+              <SearchIcon />
+              <input
+                type="text"
+                className="rc-search-input"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={isUserListMode ? "搜索博主名称…" : "搜索标题、文案、作者、标签…"}
+                aria-label="搜索采集内容"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="rc-search-clear"
+                  aria-label="清空搜索"
+                  onClick={() => setQuery("")}
+                >
+                  <XIcon size={12} />
+                </button>
+              )}
             </label>
-            <span style={{ ...S.selectedCount, color: activePlatform.color }}>
-              已选 {selectionCount} {isUserListMode ? "位博主" : "篇"}
-              {!isUserListMode && commentCount > 0 && ` · 💬 ${commentCount} 条评论`}
+
+            {showMediaPills && (
+              <div className="rc-filter-row">
+                <div className="rc-pills" role="group" aria-label="内容类型筛选">
+                  {([
+                    ["all", "全部"],
+                    ["video", "视频"],
+                    ["image", "图文"],
+                  ] as [MediaFilter, string][]).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`rc-pill ${mediaFilter === key ? "rc-pill--active" : ""}`}
+                      onClick={() => setMediaFilter(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {(query || mediaFilter !== "all") && (
+                  <span style={{ fontSize: 10.5, color: "var(--rc-fg-muted)" }}>
+                    匹配 {currentNoteIds.length} 条
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Selection toolbar */}
+        {(isUserListMode ? currentUserIds.length > 0 : currentNoteIds.length > 0) && (
+          <div className="rc-toolbar">
+            <label className="rc-check-label">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleAll}
+                className="rc-checkbox"
+              />
+              <span>全选</span>
+            </label>
+            <span className="rc-selected-meta">
+              已选 {selectionCount} {isUserListMode ? "位博主" : "条"}
+              {!isUserListMode && commentCount > 0 && ` · ${commentCount} 条评论`}
             </span>
           </div>
         )}
 
-        {/* Content area */}
-        <div style={S.listContainer}>
+        {/* Content list */}
+        <div className="rc-list">
           {tab === "explore" && (
             exploreNotes.length === 0 ? (
-              <EmptyState text={`浏览${activePlatform.label}时自动采集`} />
+              <EmptyState
+                title={`浏览${activePlatform.label}时自动采集`}
+                hint="保持侧边栏开启或正常浏览页面，捕获的素材会自动出现在这里。"
+              />
+            ) : visibleExploreNotes.length === 0 ? (
+              <EmptyState
+                title="没有匹配的采集结果"
+                hint="试试更换关键词或切回「全部」类型筛选。"
+              />
             ) : (
-              exploreNotes.map((note) => (
+              visibleExploreNotes.map((note) => (
                 <NoteItem
                   key={note.note_id}
                   note={note}
                   checked={selected.has(note.note_id)}
                   commentCount={data?.comments[note.note_id]?.length || 0}
                   onToggle={() => toggleOne(note.note_id)}
-                  accentColor={activePlatform.color}
+                  onQuickSend={() => void handleQuickSend(note.note_id)}
+                  sending={sending}
+                  accentColor={activeAccent}
                 />
               ))
             )
@@ -660,173 +807,229 @@ function App() {
 
           {tab === "user" && (
             userGroups.length === 0 ? (
-              <EmptyState text="浏览博主主页时自动采集" />
-            ) : expandedUser ? (
-              // Note list of an expanded creator
+              <EmptyState
+                title="浏览博主主页时自动采集"
+                hint="打开创作者个人主页并滚动浏览，作品会按博主自动归类。"
+              />
+            ) : expandedUser && expandedGroup ? (
               <>
                 <button
-                  style={S.backBtn}
+                  type="button"
+                  className="rc-back-btn"
                   onClick={() => setExpandedUser(null)}
                 >
-                  ← 返回博主列表
+                  <ArrowLeftIcon />
+                  <span>返回博主列表 · @{expandedGroup.user_name}</span>
                 </button>
-                {(() => {
-                  const group = userGroups.find((g) => g.user_id === expandedUser);
-                  if (!group) return null;
-                  return group.notes.length > 0
-                    ? group.notes.map((note) => (
-                        <NoteItem
-                          key={note.note_id}
-                          note={note}
-                          checked={selected.has(note.note_id)}
-                          commentCount={data?.comments[note.note_id]?.length || 0}
-                          onToggle={() => toggleOne(note.note_id)}
-                          accentColor={activePlatform.color}
-                        />
-                      ))
-                    : (
-                      <div style={S.emptyText}>
-                        该博主暂无笔记详情，仅有 {group.cards.length} 张卡片数据
-                      </div>
-                    );
-                })()}
+                {expandedGroup.notes.length === 0 ? (
+                  <EmptyState
+                    title="该博主暂无详情数据"
+                    hint={`当前已采集 ${expandedGroup.cards.length} 张主页卡片，可在博主列表中勾选导出。`}
+                  />
+                ) : visibleExpandedNotes.length === 0 ? (
+                  <EmptyState title="没有匹配的笔记" hint="试试清空搜索或切换筛选条件。" />
+                ) : (
+                  visibleExpandedNotes.map((note) => (
+                    <NoteItem
+                      key={note.note_id}
+                      note={note}
+                      checked={selected.has(note.note_id)}
+                      commentCount={data?.comments[note.note_id]?.length || 0}
+                      onToggle={() => toggleOne(note.note_id)}
+                      onQuickSend={() => void handleQuickSend(note.note_id)}
+                      sending={sending}
+                      accentColor={activeAccent}
+                    />
+                  ))
+                )}
               </>
+            ) : visibleUserGroups.length === 0 ? (
+              <EmptyState title="没有匹配的博主" hint="试试更换搜索关键词。" />
             ) : (
-              // Creator grouping list
-              userGroups.map((group) => (
+              visibleUserGroups.map((group) => (
                 <UserGroupCard
                   key={group.user_id}
                   group={group}
                   checked={selectedUsers.has(group.user_id)}
                   onToggle={() => toggleUser(group.user_id)}
                   onClick={() => setExpandedUser(group.user_id)}
-                  accentColor={activePlatform.color}
+                  accentColor={activeAccent}
                 />
               ))
             )
           )}
-
         </div>
 
-        {/* Send receipt */}
-        {sendStatus && <div style={S.sendStatus}>{sendStatus}</div>}
+        {/* Inline clear confirmation */}
+        {confirmClear && (
+          <div className="rc-confirm-bar" role="alert">
+            <span>清空 {activePlatform.label} 全部记录？</span>
+            <div className="rc-confirm-actions">
+              <button type="button" className="rc-btn-xs" onClick={() => setConfirmClear(false)}>
+                取消
+              </button>
+              <button type="button" className="rc-btn-xs rc-btn-xs--danger" onClick={() => void executeClear()}>
+                确认清空
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toast status */}
+        {toast && (
+          <div className={`rc-toast rc-toast--${toast.tone}`} role="status">
+            <span className="rc-toast-text">{toast.text}</span>
+            <button
+              type="button"
+              className="rc-toast-close"
+              aria-label="关闭提示"
+              onClick={() => setToast(null)}
+            >
+              <XIcon size={12} />
+            </button>
+          </div>
+        )}
 
         {/* Bottom action bar */}
-        <div style={S.bottomBar}>
+        <div className="rc-bottom">
           <button
-            style={selectionCount > 0 && !sending
-              ? { ...S.btnExport, backgroundColor: activePlatform.color }
-              : S.btnExportDisabled}
+            type="button"
+            className="rc-btn-primary"
             onClick={() => void handleExport()}
             disabled={selectionCount === 0 || sending}
           >
-            {sending
-              ? "⏳ 发送中…"
-              : linkStatus === "online"
-                ? `⚡ 发送到 RemixClip (${selectionCount})`
-                : `🔗 连接后发送 (${selectionCount})`}
+            {sending ? (
+              <>
+                <LoaderIcon />
+                <span>发送中…</span>
+              </>
+            ) : linkStatus === "online" ? (
+              <>
+                <SendIcon />
+                <span>发送到 RemixClip{selectionCount > 0 ? ` (${selectionCount})` : ""}</span>
+              </>
+            ) : (
+              <>
+                <LinkIcon />
+                <span>连接后发送{selectionCount > 0 ? ` (${selectionCount})` : ""}</span>
+              </>
+            )}
           </button>
           <button
-            style={S.btnIcon}
-            title="手动导出 JSON 文件"
-            aria-label="手动导出 JSON 文件"
+            type="button"
+            className="rc-btn-icon"
+            title="导出 JSON 文件"
+            aria-label="导出 JSON 文件"
             onClick={handleDownload}
             disabled={selectionCount === 0}
           >
-            ⬇️
+            <DownloadIcon />
           </button>
-          <button style={S.btnClear} onClick={handleClear} title="清空当前平台数据" aria-label="清空当前平台数据">
-            🗑️
+          <button
+            type="button"
+            className="rc-btn-icon rc-btn-icon--danger"
+            onClick={() => setConfirmClear((v) => !v)}
+            disabled={!hasAnyData}
+            title="清空当前平台数据"
+            aria-label="清空当前平台数据"
+          >
+            <TrashIcon />
           </button>
         </div>
-      </div>
+      </main>
 
+      {/* Connection modal */}
       {linkOpen && (
-        <div style={S.bridgeOverlay} onClick={() => setLinkOpen(false)}>
-          <div style={S.bridgeCard} onClick={(event) => event.stopPropagation()}>
-            <div style={S.bridgeHeader}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div className="rc-overlay" onClick={() => setLinkOpen(false)}>
+          <div className="rc-modal" role="dialog" aria-modal="true" aria-label="连接 RemixClip" onClick={(e) => e.stopPropagation()}>
+            <div className="rc-modal-head">
+              <div className="rc-modal-title">
                 <span
-                  style={{
-                    ...S.dot,
-                    backgroundColor:
-                      linkStatus === "online" ? "#22c55e" : linkStatus === "checking" ? "#f59e0b" : "#c4c4c4",
-                  }}
+                  className={`rc-dot ${
+                    linkStatus === "online"
+                      ? "rc-dot--online"
+                      : linkStatus === "checking"
+                        ? "rc-dot--checking"
+                        : ""
+                  }`}
                 />
-                <strong style={{ fontSize: 14 }}>RemixClip 素材库</strong>
+                <span>RemixClip 素材库</span>
               </div>
-              <button style={S.bridgeClose} onClick={() => setLinkOpen(false)} aria-label="关闭">×</button>
+              <button type="button" className="rc-modal-close" onClick={() => setLinkOpen(false)} aria-label="关闭">
+                <XIcon size={15} />
+              </button>
             </div>
 
-            <p style={S.bridgeHelp}>
+            <p className="rc-modal-help">
               {linkStatus === "online"
-                ? "已连接。勾选内容点「发送到 RemixClip」，封面、文案、评论会直接进入工作台的素材库。"
-                : "插件打开时会自动检测本机的 RemixClip。没检测到时，请先启动应用；如果应用用的不是默认端口，填入它的端口号再检测。"}
+                ? "已连接。勾选内容点击「发送到 RemixClip」，封面、文案与评论会直接进入工作台素材库。"
+                : "打开插件时会自动探测本机 RemixClip。未检测到时请先启动应用，或填入应用内「设置 → 浏览器插件」显示的端口号。"}
             </p>
 
-            <div style={S.bridgeStatus}>
+            <div className="rc-status-box">
               <span
-                style={{
-                  ...S.dot,
-                  backgroundColor:
-                    linkStatus === "online" ? "#22c55e" : linkStatus === "checking" ? "#f59e0b" : "#c4c4c4",
-                }}
+                className={`rc-dot ${
+                  linkStatus === "online"
+                    ? "rc-dot--online"
+                    : linkStatus === "checking"
+                      ? "rc-dot--checking"
+                      : ""
+                }`}
               />
-              {checking
-                ? "正在检测…"
-                : linkStatus === "online"
-                  ? `已连接 · 端口 ${port}`
-                  : "没有检测到 RemixClip"}
+              <span>
+                {checking
+                  ? "正在探测本地端口…"
+                  : linkStatus === "online"
+                    ? `已连接 · 127.0.0.1:${port}`
+                    : "未检测到运行中的 RemixClip"}
+              </span>
             </div>
 
-            <label style={S.fieldLabel} htmlFor="remixclip-port">端口号</label>
-            <div style={{ display: "flex", gap: 6 }}>
+            <label className="rc-field-label" htmlFor="remixclip-port">端口号</label>
+            <div className="rc-port-row">
               <input
                 id="remixclip-port"
-                style={{ ...S.fieldInput, flex: 1 }}
+                className="rc-input"
                 value={portDraft}
                 inputMode="numeric"
                 maxLength={5}
                 spellCheck={false}
                 aria-label="端口号"
                 placeholder={String(DEFAULT_REMIXCLIP_PORT)}
-                onChange={(event) => setPortDraft(event.target.value.replace(/\D/g, "").slice(0, 5))}
-                onKeyDown={(event) => { if (event.key === "Enter") void handleConnect(); }}
+                onChange={(e) => setPortDraft(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                onKeyDown={(e) => { if (e.key === "Enter") void handleConnect(); }}
               />
               <button
-                style={{
-                  ...S.btnExport,
-                  flex: "0 0 auto",
-                  padding: "8px 14px",
-                  backgroundColor: "#111",
-                  opacity: checking ? 0.5 : 1,
-                }}
+                type="button"
+                className="rc-btn-primary"
+                style={{ flex: "0 0 auto", height: 34, padding: "0 14px" }}
                 disabled={checking}
                 onClick={() => void handleConnect()}
               >
-                {checking ? "检测中…" : "检测并连接"}
+                {checking ? "检测中…" : "连接"}
               </button>
             </div>
-            <p style={S.bridgeHint}>
-              默认 {DEFAULT_REMIXCLIP_PORT}；应用里「设置 → 浏览器插件」的端口可直接复制，填同一个数字即可。自动尝试：
-              {portCandidates(portRef.current).join(" / ")}
+            <p className="rc-modal-hint">
+              默认 {DEFAULT_REMIXCLIP_PORT} · 自动探测：{portCandidates(portRef.current).join(" / ")}
             </p>
 
-            {linkError && <p style={S.bridgeError}>{linkError}</p>}
+            {linkError && <p className="rc-modal-error" role="alert">{linkError}</p>}
 
-            <div style={S.bridgeActions}>
+            <div className="rc-modal-actions">
               {linkStatus === "online" ? (
                 <>
                   <button
-                    style={S.btnSecondary}
+                    type="button"
+                    className="rc-btn-secondary"
                     onClick={() => {
                       if (port) void chrome.tabs.create({ url: `http://127.0.0.1:${port}` });
                     }}
                   >
-                    打开 RemixClip
+                    打开工作台
                   </button>
                   <button
-                    style={S.btnSecondary}
+                    type="button"
+                    className="rc-btn-secondary"
                     onClick={() => void checkConnection({ announce: true })}
                   >
                     重新检测
@@ -834,11 +1037,12 @@ function App() {
                 </>
               ) : (
                 <>
-                  <button style={S.btnSecondary} onClick={() => setLinkOpen(false)}>
+                  <button type="button" className="rc-btn-secondary" onClick={() => setLinkOpen(false)}>
                     先离线使用
                   </button>
                   <button
-                    style={S.btnSecondary}
+                    type="button"
+                    className="rc-btn-secondary"
                     onClick={() => void checkConnection({ announce: true })}
                   >
                     自动检测
@@ -855,11 +1059,14 @@ function App() {
 
 // ── Subcomponents ──
 
-function EmptyState({ text }: { text: string }) {
+function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div style={S.empty}>
-      <p style={{ fontSize: 36, margin: 0 }}>📡</p>
-      <p style={S.emptyText}>{text}</p>
+    <div className="rc-empty">
+      <div className="rc-empty-icon">
+        <RadioIcon />
+      </div>
+      <p className="rc-empty-title">{title}</p>
+      {hint && <p className="rc-empty-hint">{hint}</p>}
     </div>
   );
 }
@@ -885,31 +1092,31 @@ function UserGroupCard({
 }) {
   return (
     <div
-      style={{
-        ...S.userGroupCard,
-        borderColor: checked ? accentColor : "#eee",
-        backgroundColor: checked ? accentColor + "08" : "#fff",
-      }}
+      className={`rc-card ${checked ? "rc-card--checked" : ""}`}
+      style={{ alignItems: "center", "--card-accent": accentColor } as CSSProperties}
+      onClick={onClick}
     >
       <input
         type="checkbox"
         checked={checked}
         onChange={onToggle}
         onClick={(e) => e.stopPropagation()}
-        style={{ cursor: "pointer", flexShrink: 0 }}
+        className="rc-checkbox"
       />
-      <div style={{ ...S.userGroupAvatar, backgroundColor: accentColor }} onClick={onClick}>
+      <div className="rc-user-avatar" style={{ backgroundColor: accentColor }}>
         {group.user_name.slice(0, 1).toUpperCase()}
       </div>
-      <div style={S.userGroupBody} onClick={onClick}>
-        <div style={S.userGroupName}>@{group.user_name}</div>
-        <div style={S.userGroupMeta}>
+      <div className="rc-user-body">
+        <div className="rc-user-name">@{group.user_name}</div>
+        <div className="rc-user-meta">
           {group.notes.length > 0 && `${group.notes.length} 篇详情`}
           {group.notes.length > 0 && group.cards.length > 0 && " · "}
           {group.cards.length > 0 && `${group.cards.length} 张卡片`}
         </div>
       </div>
-      <span style={S.userGroupArrow} onClick={onClick}>›</span>
+      <span style={{ color: "var(--rc-fg-muted)", flexShrink: 0 }}>
+        <ChevronRightIcon />
+      </span>
     </div>
   );
 }
@@ -919,15 +1126,20 @@ function NoteItem({
   checked,
   commentCount,
   onToggle,
+  onQuickSend,
+  sending,
   accentColor,
 }: {
   note: NoteEntry;
   checked: boolean;
   commentCount: number;
   onToggle: () => void;
+  onQuickSend: () => void;
+  sending: boolean;
   accentColor: string;
 }) {
-  const title = note.title || note.desc?.slice(0, 40) || "(无标题)";
+  const [imgBroken, setImgBroken] = useState(false);
+  const title = note.title || note.desc?.slice(0, 60) || "(无标题)";
   const time = note.time
     ? new Date(note.time).toLocaleDateString("zh-CN", {
         month: "2-digit",
@@ -938,22 +1150,20 @@ function NoteItem({
     : "";
 
   const hasVideo = note.type === "video";
+  const durationLabel = hasVideo ? formatDuration(note.video?.duration) : "";
   const hasImages = note.images && note.images.some((u) => u);
   const coverUrl = hasImages
     ? note.images.find((u) => u)
     : note.video?.first_frame_fileid
-      ? (note.video.first_frame_fileid.startsWith("http")
-          ? note.video.first_frame_fileid
-          : `https://sns-img-bd.xhscdn.com/${note.video.first_frame_fileid}`)
+      ? note.video.first_frame_fileid.startsWith("http")
+        ? note.video.first_frame_fileid
+        : `https://sns-img-bd.xhscdn.com/${note.video.first_frame_fileid}`
       : undefined;
 
   return (
     <div
-      style={{
-        ...S.noteCard,
-        borderColor: checked ? accentColor : "#eee",
-        backgroundColor: checked ? accentColor + "08" : "#fff",
-      }}
+      className={`rc-card ${checked ? "rc-card--checked" : ""}`}
+      style={{ "--card-accent": accentColor } as CSSProperties}
       onClick={onToggle}
     >
       <input
@@ -961,492 +1171,234 @@ function NoteItem({
         checked={checked}
         onChange={onToggle}
         onClick={(e) => e.stopPropagation()}
-        style={S.noteCheckbox}
+        className="rc-checkbox"
+        style={{ marginTop: 3 }}
       />
 
-      {coverUrl ? (
-        <img
-          src={coverUrl}
-          alt=""
-          style={S.noteCover}
-          onError={(e) => {
-            (e.target as HTMLImageElement).style.display = "none";
-          }}
-        />
-      ) : (
-        <div style={S.noteCoverPlaceholder}>{hasVideo ? "🎬" : "📝"}</div>
-      )}
+      <div className="rc-cover-wrap">
+        {coverUrl && !imgBroken ? (
+          <img
+            src={coverUrl}
+            alt=""
+            className="rc-cover-img"
+            loading="lazy"
+            onError={() => setImgBroken(true)}
+          />
+        ) : hasVideo ? (
+          <VideoIcon />
+        ) : (
+          <FileTextIcon />
+        )}
+        {durationLabel && <span className="rc-duration-pill">{durationLabel}</span>}
+      </div>
 
-      <div style={S.noteBody}>
-        <div style={S.noteTitle}>
-          {hasVideo && <span style={S.videoBadge}>视频</span>}
+      <div className="rc-card-body">
+        <div className="rc-card-title">
+          {hasVideo && <span className="rc-video-tag">视频</span>}
           {title}
         </div>
-        {note.author && <div style={S.noteAuthor}>@{note.author}</div>}
-        <div style={S.noteMeta}>
-          <span>❤️ {note.like_count}</span>
-          <span>⭐ {note.collect_count}</span>
-          <span>💬 {note.comment_count}</span>
-          {commentCount > 0 && (
-            <span style={S.commentCaptured}>(已采 {commentCount})</span>
-          )}
+        {note.author && <div className="rc-card-author">@{note.author}</div>}
+        <div className="rc-card-meta">
+          <span className="rc-meta-item" title="点赞">
+            <HeartIcon />
+            {formatCompact(note.like_count)}
+          </span>
+          <span className="rc-meta-item" title="收藏">
+            <BookmarkIcon />
+            {formatCompact(note.collect_count)}
+          </span>
+          <span className="rc-meta-item" title="评论">
+            <MessageIcon />
+            {formatCompact(note.comment_count)}
+          </span>
+          {commentCount > 0 && <span className="rc-comment-captured">已采 {commentCount}</span>}
         </div>
-        <div style={S.noteTime}>
-          {time}
-          {note.ip_location && ` · ${note.ip_location}`}
+        <div className="rc-card-foot">
+          <span>
+            {time}
+            {note.ip_location && ` · ${note.ip_location}`}
+          </span>
+          <button
+            type="button"
+            className="rc-quick-send"
+            disabled={sending}
+            title="仅发送这一条到 RemixClip"
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickSend();
+            }}
+          >
+            <SendIcon size={10} />
+            <span>快传</span>
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-// ── Styles ──
+// ── Inline SVG icons (zero external icon dependency for a tiny bundle) ──
 
-const S: Record<string, React.CSSProperties> = {
-  root: {
-    display: "flex",
-    height: "100vh",
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    color: "#333",
-    backgroundColor: "#f5f5f5",
-    fontSize: 13,
-  },
+function SendIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+      <path d="m21.854 2.147-10.94 10.939" />
+    </svg>
+  );
+}
 
-  // ── Left navigation ──
-  sidebar: {
-    width: 56,
-    minWidth: 56,
-    display: "flex",
-    flexDirection: "column" as const,
-    alignItems: "center",
-    backgroundColor: "#fafafa",
-    borderRight: "1px solid #e8e8e8",
-    paddingTop: 12,
-  },
-  sidebarTop: {
-    display: "flex",
-    flexDirection: "column" as const,
-    alignItems: "center",
-    gap: 4,
-    width: "100%",
-    padding: "0 4px",
-  },
-  platformBtn: {
-    display: "flex",
-    flexDirection: "column" as const,
-    alignItems: "center",
-    gap: 2,
-    width: 48,
-    padding: "8px 0",
-    // Longhands on purpose: the active state only overrides borderColor, and a `border`
-    // shorthand would be expanded by the browser into width/style/image — removing the color
-    // later then falls back to currentColor, i.e. the black frame users saw on the old tab.
-    borderWidth: 2,
-    borderStyle: "solid" as const,
-    borderColor: "transparent",
-    borderRadius: 10,
-    backgroundColor: "transparent",
-    cursor: "pointer",
-    transition: "all 0.15s ease",
-  },
-  platformBtnDisabled: {
-    opacity: 0.4,
-    cursor: "not-allowed",
-  },
-  platformIcon: {
-    fontSize: 20,
-    lineHeight: 1,
-  },
-  platformIconImg: {
-    width: 22,
-    height: 22,
-    borderRadius: 4,
-    objectFit: "contain" as const,
-  },
-  platformLabel: {
-    fontSize: 9,
-    lineHeight: 1,
-    whiteSpace: "nowrap" as const,
-  },
+function LinkIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
 
-  // ── Right main area ──
-  main: {
-    flex: 1,
-    display: "flex",
-    flexDirection: "column" as const,
-    minWidth: 0,
-    overflow: "hidden" as const,
-  },
+function DownloadIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" x2="12" y1="15" y2="3" />
+    </svg>
+  );
+}
 
-  header: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "10px 14px",
-    backgroundColor: "#fff",
-    borderBottom: "1px solid #e8e8e8",
-  },
-  headerLeft: { display: "flex", alignItems: "center", gap: 6 },
-  headerIcon: { fontSize: 18 },
-  headerIconImg: {
-    width: 20,
-    height: 20,
-    borderRadius: 3,
-    objectFit: "contain" as const,
-  },
-  headerTitle: { fontSize: 15, fontWeight: 700 },
-  headerBadge: {
-    fontSize: 10,
-    padding: "2px 8px",
-    borderRadius: 10,
-    backgroundColor: "#e8f5e9",
-    color: "#4caf50",
-    fontWeight: 600,
-  },
+function TrashIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18" />
+      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    </svg>
+  );
+}
 
-  tabBar: {
-    display: "flex",
-    backgroundColor: "#fff",
-    borderBottom: "1px solid #e8e8e8",
-  },
-  tab: {
-    flex: 1,
-    padding: "9px 0",
-    // Longhands so the active tab can override just the underline colour.
-    borderWidth: 0,
-    borderStyle: "none" as const,
-    borderBottomWidth: 2,
-    borderBottomStyle: "solid" as const,
-    borderBottomColor: "transparent",
-    backgroundColor: "transparent",
-    color: "#999",
-    fontSize: 12,
-    fontWeight: 500,
-    cursor: "pointer",
-    textAlign: "center" as const,
-  },
-  tabActive: {
-    flex: 1,
-    padding: "9px 0",
-    borderWidth: 0,
-    borderStyle: "none" as const,
-    borderBottomWidth: 2,
-    borderBottomStyle: "solid" as const,
-    borderBottomColor: "#ff6b6b",
-    backgroundColor: "transparent",
-    color: "#ff6b6b",
-    fontSize: 12,
-    fontWeight: 600,
-    cursor: "pointer",
-    textAlign: "center" as const,
-  },
+function SearchIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
 
-  toolbar: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "6px 14px",
-    backgroundColor: "#fff",
-    borderBottom: "1px solid #f0f0f0",
-    fontSize: 11,
-  },
-  checkboxLabel: { display: "flex", alignItems: "center", gap: 5, cursor: "pointer", color: "#666" },
-  checkbox: { cursor: "pointer" },
-  selectedCount: { color: "#ff6b6b", fontWeight: 600 },
+function XIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
 
-  listContainer: { flex: 1, overflowY: "auto" as const, padding: "6px 10px" },
+function SunIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+  );
+}
 
-  empty: {
-    display: "flex",
-    flexDirection: "column" as const,
-    alignItems: "center",
-    justifyContent: "center",
-    height: "100%",
-    color: "#bbb",
-  },
-  emptyText: { fontSize: 12, textAlign: "center" as const, lineHeight: 1.6, color: "#bbb" },
+function MoonIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
 
-  // User group card
-  userGroupCard: {
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-    padding: "10px 12px",
-    marginBottom: 5,
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    // Longhands: the checked state overrides borderColor only.
-    borderWidth: 1,
-    borderStyle: "solid" as const,
-    borderColor: "#eee",
-    cursor: "pointer",
-  },
-  userGroupAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: "50%",
-    backgroundColor: "#ff6b6b",
-    color: "#fff",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: 15,
-    fontWeight: 700,
-    flexShrink: 0,
-  },
-  userGroupBody: { flex: 1, minWidth: 0 },
-  userGroupName: { fontSize: 13, fontWeight: 600, color: "#333" },
-  userGroupMeta: { fontSize: 10, color: "#999", marginTop: 2 },
-  userGroupArrow: { fontSize: 18, color: "#ccc", flexShrink: 0 },
+function RadioIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+      <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+      <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
+    </svg>
+  );
+}
 
-  backBtn: {
-    padding: "6px 10px",
-    marginBottom: 6,
-    border: "1px solid #e0e0e0",
-    borderRadius: 6,
-    backgroundColor: "#fff",
-    color: "#666",
-    fontSize: 11,
-    cursor: "pointer",
-    alignSelf: "flex-start",
-  },
+function VideoIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+      <rect x="2" y="6" width="14" height="12" rx="2" />
+    </svg>
+  );
+}
 
-  // Note card
-  noteCard: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: 8,
-    padding: "8px 10px",
-    marginBottom: 5,
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    // Longhands: the checked state overrides borderColor only.
-    borderWidth: 1,
-    borderStyle: "solid" as const,
-    borderColor: "#eee",
-    cursor: "pointer",
-  },
-  noteCardChecked: { borderColor: "#ff6b6b", backgroundColor: "#fff8f8" },
-  noteCheckbox: { marginTop: 4, cursor: "pointer", flexShrink: 0 },
+function FileTextIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M10 9H8" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+    </svg>
+  );
+}
 
-  noteCover: {
-    width: 48,
-    height: 48,
-    borderRadius: 6,
-    objectFit: "cover" as const,
-    flexShrink: 0,
-    backgroundColor: "#f0f0f0",
-  },
-  noteCoverPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 6,
-    flexShrink: 0,
-    backgroundColor: "#f5f5f5",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: 18,
-  },
+function HeartIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    </svg>
+  );
+}
 
-  noteBody: { flex: 1, minWidth: 0, display: "flex", flexDirection: "column" as const, gap: 2 },
-  noteTitle: {
-    fontSize: 12,
-    fontWeight: 600,
-    overflow: "hidden" as const,
-    textOverflow: "ellipsis" as const,
-    whiteSpace: "nowrap" as const,
-  },
-  videoBadge: {
-    display: "inline-block",
-    fontSize: 9,
-    padding: "1px 4px",
-    borderRadius: 3,
-    backgroundColor: "#e3f2fd",
-    color: "#1976d2",
-    fontWeight: 600,
-    marginRight: 3,
-  },
-  noteAuthor: { fontSize: 10, color: "#999" },
-  noteMeta: { display: "flex", gap: 6, fontSize: 10, color: "#888" },
-  commentCaptured: { color: "#4caf50", fontWeight: 500 },
-  noteTime: { fontSize: 9, color: "#bbb" },
+function BookmarkIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+    </svg>
+  );
+}
 
-  bottomBar: {
-    display: "flex",
-    gap: 6,
-    padding: "10px 12px",
-    backgroundColor: "#fff",
-    borderTop: "1px solid #e8e8e8",
-  },
-  btnExport: {
-    flex: 1,
-    padding: "9px 0",
-    border: "none",
-    borderRadius: 8,
-    backgroundColor: "#ff6b6b",
-    color: "#fff",
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  btnExportDisabled: {
-    flex: 1,
-    padding: "9px 0",
-    border: "none",
-    borderRadius: 8,
-    backgroundColor: "#ddd",
-    color: "#999",
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: "not-allowed",
-  },
-  btnClear: {
-    padding: "9px 12px",
-    border: "1px solid #e0e0e0",
-    borderRadius: 8,
-    backgroundColor: "#fff",
-    color: "#e74c3c",
-    fontSize: 12,
-    cursor: "pointer",
-  },
-  btnIcon: {
-    padding: "9px 11px",
-    border: "1px solid #e0e0e0",
-    borderRadius: 8,
-    backgroundColor: "#fff",
-    fontSize: 12,
-    cursor: "pointer",
-  },
+function MessageIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+    </svg>
+  );
+}
 
-  // ── RemixClip binding ──
-  bridgeButton: {
-    display: "flex",
-    alignItems: "center",
-    gap: 5,
-    padding: "4px 8px",
-    border: "1px solid #e6e6e6",
-    borderRadius: 999,
-    backgroundColor: "#fff",
-    color: "#444",
-    fontSize: 10.5,
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: "50%",
-    flexShrink: 0,
-    backgroundColor: "#c4c4c4",
-  },
-  sendStatus: {
-    margin: "0 12px 8px",
-    padding: "7px 10px",
-    borderRadius: 8,
-    backgroundColor: "#f2f6ff",
-    color: "#3d5a99",
-    fontSize: 11,
-    lineHeight: 1.5,
-  },
-  bridgeOverlay: {
-    position: "fixed",
-    inset: 0,
-    zIndex: 50,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 16,
-    backgroundColor: "rgba(20, 20, 20, 0.32)",
-  },
-  bridgeCard: {
-    width: "100%",
-    maxWidth: 360,
-    maxHeight: "90vh",
-    overflowY: "auto",
-    padding: 16,
-    borderRadius: 14,
-    backgroundColor: "#fff",
-    boxShadow: "0 24px 60px rgba(0,0,0,0.22)",
-  },
-  bridgeHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  bridgeClose: {
-    border: "none",
-    background: "transparent",
-    color: "#999",
-    fontSize: 20,
-    lineHeight: 1,
-    padding: 2,
-    cursor: "pointer",
-  },
-  bridgeHelp: {
-    margin: "0 0 12px",
-    color: "#777",
-    fontSize: 11.5,
-    lineHeight: 1.65,
-  },
-  fieldLabel: {
-    display: "block",
-    margin: "10px 0 4px",
-    color: "#666",
-    fontSize: 11,
-    fontWeight: 600,
-  },
-  fieldInput: {
-    width: "100%",
-    boxSizing: "border-box",
-    padding: "8px 10px",
-    border: "1px solid #e2e2e2",
-    borderRadius: 8,
-    backgroundColor: "#fafafa",
-    color: "#222",
-    fontSize: 12.5,
-    outline: "none",
-  },
-  bridgeStatus: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 10,
-    color: "#888",
-    fontSize: 11,
-  },
-  bridgeHint: {
-    margin: "6px 0 0",
-    color: "#999",
-    fontSize: 10.5,
-    lineHeight: 1.6,
-  },
-  bridgeError: {
-    margin: "8px 0 0",
-    padding: "6px 8px",
-    borderRadius: 6,
-    backgroundColor: "#fff1f0",
-    color: "#c0392b",
-    fontSize: 11,
-    lineHeight: 1.5,
-  },
-  bridgeActions: {
-    display: "flex",
-    gap: 6,
-    marginTop: 14,
-  },
-  btnSecondary: {
-    flex: 1,
-    padding: "8px 0",
-    border: "1px solid #e0e0e0",
-    borderRadius: 8,
-    backgroundColor: "#fff",
-    color: "#444",
-    fontSize: 12,
-    fontWeight: 600,
-    cursor: "pointer",
-  },
-};
+function ChevronRightIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  );
+}
+
+function ArrowLeftIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </svg>
+  );
+}
+
+function LoaderIcon() {
+  return (
+    <svg className="rc-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+    </svg>
+  );
+}
 
 export default App;
