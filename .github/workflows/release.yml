@@ -1,9 +1,10 @@
 name: Release
 
 # Trigger matrix:
-#   tag push (`v0.2.0`)        → full build, published as a stable release.
-#   merge to main              → full build, published as a prerelease snapshot
-#                                (`v0.2.1-main.<sha>`), never touches `latest`.
+#   tag push (`v0.2.0`)        → full build, published as a stable Latest release.
+#   merge to main              → full build, updates the single rolling `nightly`
+#                                prerelease (never touches `latest`, never spams
+#                                the Releases list with duplicate entries).
 #   workflow_dispatch          → build artifacts only unless publish=true.
 #
 # Every trigger runs the same fail-closed pipeline, so a snapshot is exactly as
@@ -139,19 +140,13 @@ jobs:
           fi
 
           if [ "$snapshot" = true ]; then
-            tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+            tag="nightly"
           else
             tag="v$version"
           fi
-          if [ "$publish" = "true" ] && gh release view "$tag" >/dev/null 2>&1; then
-            if [ "$is_tag" = true ]; then
-              echo "::error::GitHub Release $tag already exists; refusing to overwrite"
-              exit 1
-            fi
-            # Workflow re-run for a commit whose snapshot is already published: the assets are
-            # identical, so rebuild for verification but leave the release untouched.
-            echo "::notice::$tag is already published for ${GITHUB_SHA:0:7}; rebuilding without publishing"
-            publish=false
+          if [ "$publish" = "true" ] && [ "$snapshot" = false ] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::GitHub Release $tag already exists; refusing to overwrite"
+            exit 1
           fi
 
           {
@@ -388,39 +383,92 @@ jobs:
           rm -f SHA256SUMS-*.txt
           sha256sum -c SHA256SUMS.txt
 
-      - name: Write asset summary
+      - name: Write release notes and download table
         run: |
           set -euo pipefail
-          {
-            echo "## RemixClip $VERSION"
-            echo
-            echo "- Channel: \`$( [ "$PRERELEASE" = "true" ] && echo prerelease || echo stable )\`"
-            echo "- Source: $( [ "$SNAPSHOT" = "true" ] && echo 'automated snapshot of main (untagged work, not a supported release)' || echo 'tagged release' )"
-            echo "- Tag: \`$TAG\`"
-            echo "- Commit: \`${GITHUB_SHA}\`"
-            echo
-            echo "| Asset | Size |"
-            echo "| --- | --- |"
-            cd dist
-            for file in *; do
-              [ -f "$file" ] || continue
-              echo "| \`$file\` | $(du -h "$file" | cut -f1) |"
-            done
-          } | tee assets-summary.md
-          cat assets-summary.md >> "$GITHUB_STEP_SUMMARY"
+          repo_url="https://github.com/${GITHUB_REPOSITORY}"
+          dl_base="${repo_url}/releases/download/${TAG}"
 
-      - name: Create draft release
+          find_asset() {
+            local pattern="$1"
+            (cd dist && ls -1 $pattern 2>/dev/null | head -n1) || true
+          }
+          asset_size() {
+            du -h "dist/$1" | cut -f1
+          }
+
+          mac_arm="$(find_asset 'RemixClip-*-mac-arm64.dmg')"
+          mac_x64="$(find_asset 'RemixClip-*-mac-x64.dmg')"
+          win_x64="$(find_asset 'RemixClip-*-win-x64.exe')"
+          linux_x64="$(find_asset 'RemixClip-*-linux-x64.AppImage')"
+          ext_zip="$(find_asset 'remixclip-companion.zip')"
+
+          {
+            if [ "$SNAPSHOT" = "true" ]; then
+              echo "> **Nightly Snapshot** — built automatically from \`main\` (\`${GITHUB_SHA:0:7}\`, build #${GITHUB_RUN_NUMBER}, base version \`v${VERSION}\`)."
+              echo
+            fi
+            echo "## Downloads"
+            echo
+            echo "| Platform | Installer | Size |"
+            echo "| --- | --- | --- |"
+            [ -n "$mac_arm" ] && echo "| **macOS (Apple Silicon)** | [\`$mac_arm\`](${dl_base}/${mac_arm}) | $(asset_size "$mac_arm") |"
+            [ -n "$mac_x64" ] && echo "| **macOS (Intel)** | [\`$mac_x64\`](${dl_base}/${mac_x64}) | $(asset_size "$mac_x64") |"
+            [ -n "$win_x64" ] && echo "| **Windows (x64)** | [\`$win_x64\`](${dl_base}/${win_x64}) | $(asset_size "$win_x64") |"
+            [ -n "$linux_x64" ] && echo "| **Linux (x64 AppImage)** | [\`$linux_x64\`](${dl_base}/${linux_x64}) | $(asset_size "$linux_x64") |"
+            [ -n "$ext_zip" ] && echo "| **Chrome Extension** | [\`$ext_zip\`](${dl_base}/${ext_zip}) | $(asset_size "$ext_zip") |"
+            echo
+            echo "> **macOS first launch**: If the build is unsigned, right-click \`RemixClip.app\` → **Open**, or run \`xattr -cr /Applications/RemixClip.app\`."
+            echo "> **Checksums**: Verify downloads with \`SHA256SUMS.txt\` in the assets below."
+            echo
+            if [ "$SNAPSHOT" = "true" ]; then
+              echo "## Recent Changes on \`main\`"
+              echo
+              git log -n 10 --pretty=format:'- %s (`%h`)'
+              echo
+            else
+              generated="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+                -f tag_name="$TAG" \
+                -f target_commitish="$GITHUB_SHA" \
+                --jq '.body' 2>/dev/null || true)"
+              if [ -n "$generated" ]; then
+                printf '%s\n' "$generated"
+              fi
+            fi
+          } > release-notes.md
+
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update release
         id: create_release
         run: |
           set -euo pipefail
-          title="RemixClip $VERSION"
-          if [ "$SNAPSHOT" = "true" ]; then title="RemixClip $VERSION (main snapshot)"; fi
-          args=(release create "$TAG" --target "$GITHUB_SHA" --title "$title" --generate-notes --draft)
-          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
-          gh "${args[@]}"
+          title="RemixClip v$VERSION"
+          if [ "$SNAPSHOT" = "true" ]; then title="RemixClip Nightly (main)"; fi
 
-      - name: Upload assets
-        run: gh release upload "$TAG" dist/* --clobber
+          if [ "$SNAPSHOT" = "true" ] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "created_new=false" >> "$GITHUB_OUTPUT"
+            # Move the rolling nightly tag to the latest main commit and prune stale assets.
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+
+            existing_assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+            while IFS= read -r asset; do
+              [ -n "$asset" ] || continue
+              if [ ! -f "dist/$asset" ]; then
+                gh release delete-asset "$TAG" "$asset" --yes || true
+              fi
+            done <<< "$existing_assets"
+
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --prerelease --title "$title" --notes-file release-notes.md
+          else
+            echo "created_new=true" >> "$GITHUB_OUTPUT"
+            args=(release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md --draft)
+            if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+            gh "${args[@]}"
+            gh release upload "$TAG" dist/* --clobber
+          fi
 
       - name: Verify uploaded asset count
         run: |
@@ -434,6 +482,7 @@ jobs:
           fi
 
       - name: Publish release
+        if: steps.create_release.outputs.created_new == 'true'
         run: |
           set -euo pipefail
           args=(release edit "$TAG" --draft=false)
@@ -445,7 +494,7 @@ jobs:
           gh "${args[@]}"
 
       - name: Roll back release and tag on failure
-        if: failure() && steps.create_release.outcome == 'success'
+        if: failure() && steps.create_release.outputs.created_new == 'true'
         run: |
           set +e
           echo "publish failed after the draft was created; rolling back $TAG"

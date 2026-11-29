@@ -1,12 +1,38 @@
-# RemixClip
+<div align="center">
+  <img src="apps/web/public/remixclip-logo.svg" alt="RemixClip Logo" width="84" height="84" />
+  <h1>RemixClip</h1>
+  <p><strong>Local-first multi-agent workspace for video recreation &amp; content work</strong></p>
+  <p>
+    <a href="https://github.com/Amateur0x1/remixclip/releases"><img src="https://img.shields.io/github/v/release/Amateur0x1/remixclip?include_prereleases&label=Release&color=f96846" alt="Release" /></a>
+    <a href="https://github.com/Amateur0x1/remixclip/releases/tag/nightly"><img src="https://img.shields.io/badge/Nightly-main-252733" alt="Nightly" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue" alt="License" /></a>
+    <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-525866" alt="Platform" />
+  </p>
+  <p><strong>Language:</strong> English · <a href="README.zh-CN.md">简体中文</a></p>
+</div>
 
-**Language:** English · [简体中文](README.zh-CN.md)
-
-A local-first workspace for agent-assisted content work. RemixClip discovers the agent CLIs installed on your machine (claude / codex / gemini / kimi / qwen / hermes / opencode / pi, and more) and adds project, conversation, and media-library structure on top of those bare runtimes. A companion browser extension pushes content from Xiaohongshu, Bilibili, and Douyin into the local library.
+A local-first workspace for agent-assisted content work. RemixClip discovers the agent CLIs installed on your machine (claude / codex / gemini / kimi / qwen / hermes / opencode / pi, and more) and adds project, conversation, and media-library structure on top of those bare runtimes. A companion browser extension pushes content from Xiaohongshu, Bilibili, Douyin, Pinterest, YouTube, X, and Instagram into the local library.
 
 > **Status:** the architecture is still moving, so **code contributions are not accepted yet** — see [CONTRIBUTING.md](CONTRIBUTING.md).
 >
 > The architecture follows [Open Design](https://github.com/Amateur0x1/open-design) closely, and parts of the implementation are ported from it. Both projects are licensed under Apache-2.0; ported portions remain under the same license. See [NOTICE](NOTICE).
+
+## Download
+
+Pre-built desktop installers and the browser companion extension are published automatically on **[GitHub Releases](https://github.com/Amateur0x1/remixclip/releases)** — no Node.js or build toolchain required.
+
+- **Stable releases**: [Latest Release](https://github.com/Amateur0x1/remixclip/releases/latest) (versioned `vX.Y.Z` tags)
+- **Nightly builds**: [Nightly (`main`)](https://github.com/Amateur0x1/remixclip/releases/tag/nightly) (continuously updated with the latest commits on `main`)
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| **macOS (Apple Silicon)** | `RemixClip-*-mac-arm64.dmg` | M1 / M2 / M3 / M4 Macs |
+| **macOS (Intel)** | `RemixClip-*-mac-x64.dmg` | Intel Macs |
+| **Windows (x64)** | `RemixClip-*-win-x64.exe` | NSIS installer |
+| **Linux (x64)** | `RemixClip-*-linux-x64.AppImage` | `chmod +x` and run |
+| **Chrome Extension** | `remixclip-companion.zip` | Unzip → `chrome://extensions` → Load unpacked (also downloadable from inside **Settings → Browser Extension**) |
+
+> **macOS first launch**: Unsigned builds can be opened by right-clicking `RemixClip.app` → **Open**, or running `xattr -cr /Applications/RemixClip.app`.
 
 ## Pieces
 
