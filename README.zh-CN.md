@@ -1,12 +1,38 @@
-# RemixClip
+<div align="center">
+  <img src="apps/web/public/remixclip-logo.svg" alt="RemixClip Logo" width="84" height="84" />
+  <h1>RemixClip</h1>
+  <p><strong>本地优先的多 Agent 视频复刻与创作工作台</strong></p>
+  <p>
+    <a href="https://github.com/Amateur0x1/remixclip/releases"><img src="https://img.shields.io/github/v/release/Amateur0x1/remixclip?include_prereleases&label=Release&color=f96846" alt="Release" /></a>
+    <a href="https://github.com/Amateur0x1/remixclip/releases/tag/nightly"><img src="https://img.shields.io/badge/Nightly-main-252733" alt="Nightly" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-blue" alt="License" /></a>
+    <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-525866" alt="Platform" />
+  </p>
+  <p><strong>语言：</strong> <a href="README.md">English</a> · 简体中文</p>
+</div>
 
-**语言：** [English](README.md) · 简体中文
-
-本地优先的创作工作台。它探测你本机已安装的 agent CLI（claude / codex / gemini / kimi / qwen / hermes / opencode / pi 等），在裸 runtime 之上提供项目、对话与素材的组织能力；浏览器插件负责把小红书 / B站 / 抖音的内容推进本地素材库。
+本地优先的创作工作台。它探测你本机已安装的 agent CLI（claude / codex / gemini / kimi / qwen / hermes / opencode / pi 等），在裸 runtime 之上提供项目、对话与素材的组织能力；浏览器插件负责把小红书 / B站 / 抖音 / Pinterest / YouTube / X / Instagram 的内容推进本地素材库。
 
 > **状态：** 架构仍在演进，**暂不接受代码贡献**，原因见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 >
 > 架构很大程度参考 [Open Design](https://github.com/Amateur0x1/open-design)，部分实现直接移植自该项目。两者均以 Apache-2.0 授权，移植部分保持同一协议；完整归属声明见 [NOTICE](NOTICE)。
+
+## 下载安装
+
+开箱即用的桌面端安装包和浏览器素材插件均已发布在 **[GitHub Releases](https://github.com/Amateur0x1/remixclip/releases)**，普通用户无需安装 Node.js 或手动编译：
+
+- **正式版**：[Latest Release](https://github.com/Amateur0x1/remixclip/releases/latest)（按 `vX.Y.Z` 标签发布）
+- **最新快照版**：[Nightly（`main`）](https://github.com/Amateur0x1/remixclip/releases/tag/nightly)（随 `main` 分支自动滚动更新）
+
+| 平台 | 安装包文件 | 说明 |
+| --- | --- | --- |
+| **macOS（Apple Silicon）** | `RemixClip-*-mac-arm64.dmg` | M1 / M2 / M3 / M4 芯片 |
+| **macOS（Intel）** | `RemixClip-*-mac-x64.dmg` | Intel 芯片 |
+| **Windows（x64）** | `RemixClip-*-win-x64.exe` | NSIS 安装程序 |
+| **Linux（x64）** | `RemixClip-*-linux-x64.AppImage` | 赋予可执行权限后直接运行 |
+| **Chrome 浏览器插件** | `remixclip-companion.zip` | 解压后在 `chrome://extensions` 加载（也可在应用内「设置 → 浏览器插件」直接下载） |
+
+> **macOS 首次打开提示**：若安装包尚未配置苹果签名证书，首次打开请右键 `RemixClip.app` → **打开**，或在终端执行 `xattr -cr /Applications/RemixClip.app`。
 
 ## 组成
 
